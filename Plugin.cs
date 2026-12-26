@@ -124,6 +124,7 @@ public class ApUpdateBehaviour : MonoBehaviour
     private static readonly Action _tMapTracker   = SlimeRancher2AP.UI.MapTracker.Tick;
     private static readonly Action _tTextClient   = SlimeRancher2AP.UI.TextClient.Tick;
     private static readonly Action _tFabCost      = SlimeRancher2AP.Archipelago.FabricatorCostScaler.Tick;
+    private static readonly Action _tCraftEvents  = SlimeRancher2AP.Archipelago.CraftEventRecorder.Tick;
     private static readonly Action _tSaveFlush    = () => Plugin.Instance?.SaveManager?.Flush();
 
     private void Update()
@@ -173,6 +174,7 @@ public class ApUpdateBehaviour : MonoBehaviour
         Prof.Time("MapTracker",           _tMapTracker);
         Prof.Time("TextClient",           _tTextClient);
         Prof.Time("FabricatorCostScaler", _tFabCost);
+        Prof.Time("CraftEventRecorder",   _tCraftEvents);
 #if DEBUG
         SlimeRancher2AP.Utils.DebugTrace.Once("Update.5 — after TrapHandler.Tick");
 #endif

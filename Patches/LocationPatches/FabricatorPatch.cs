@@ -83,6 +83,9 @@ internal static class FabricatorPatch
             Plugin.Instance.ApClient.SendCheck(next.Id);
         }
 
+        // The blocked grant would have recorded this; a rancher call waits on it.
+        CraftEventRecorder.Record(__instance.UpgradeDefinition, __instance._eventProducer);
+
         // The panel moves on to the next tier. Reported here because FabricatorItemDetails.ItemCrafted
         // never fired its patch in game (2026-12-25), so the hint waited for the next visit.
         AutoHinter.UpgradeShown(upgradeName);
