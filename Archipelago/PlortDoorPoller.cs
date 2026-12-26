@@ -23,7 +23,7 @@ public static class PlortDoorPoller
 
     // The FindObjectsOfTypeAll scan costs ~20 ms, so it runs after zones stream in rather than
     // on a fixed interval; the 1 s poll only touches the tracked doors.
-    private static readonly SceneScanSchedule _scan = new(safetySeconds: 30f);
+    private static readonly SceneScanSchedule _scan = new(safetySeconds: 120f);
     private static float _nextPoll = 0f;
 
     private const float PollInterval = 1f;

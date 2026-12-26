@@ -26,12 +26,17 @@ internal static class ResearchDronePatch
     private const float  PollSeconds = 1f;
     private static float _nextPoll   = 0f;
 
-    private static readonly SceneScanSchedule _scan = new(safetySeconds: 30f);
+    private static readonly SceneScanSchedule _scan = new(safetySeconds: 120f);
     private static readonly List<ResearchDroneController> _controllers = new();
+    private static bool _scannedKeyed;
 
     internal static void Tick()
     {
         if (!Plugin.Instance.ModEnabled || !Plugin.Instance.SaveManager.IsSaveBound) return;
+
+        // The scan depends on the key option; slot data can arrive after a scan.
+        bool keyed = ResearchDroneLock.IsActive();
+        if (keyed != _scannedKeyed) { _scannedKeyed = keyed; _scan.Restart(); }
 
         if (_scan.Due())
         {
@@ -70,9 +75,20 @@ internal static class ResearchDronePatch
         }
     }
 
+    /// <summary>
+    /// One ~20 ms scan, not two. With the Drone Access Key on, every drone is keyed: the state
+    /// poll skips them all and only the lock's activators matter. With it off, the lock does
+    /// nothing and only the controllers matter. The lock keeps its tracked activators when not
+    /// rescanned, so drones it disabled are still re-enabled when the option goes away.
+    /// </summary>
     private static void Rescan()
     {
         _controllers.Clear();
+        if (_scannedKeyed)
+        {
+            ResearchDroneLock.Rescan();
+            return;
+        }
         var all = Resources.FindObjectsOfTypeAll<ResearchDroneController>();
         for (int i = 0; i < all.Length; i++)
         {
@@ -81,7 +97,6 @@ internal static class ResearchDronePatch
             if (!ctrl.gameObject.scene.IsValid()) continue; // prefab, never activates
             _controllers.Add(ctrl);
         }
-        ResearchDroneLock.Rescan();
     }
 }
 
@@ -290,7 +305,7 @@ internal static class ResearchDroneLock
         return Archipelago.LocationKeys.HasKey(key) ? Verdict.Allowed : Verdict.Locked;
     }
 
-    private static bool IsActive()
+    internal static bool IsActive()
         => Plugin.Instance.ModEnabled
            && Plugin.Instance.SaveManager.IsSaveBound
            && Plugin.Instance.ApClient.SlotData?.DroneAccessKey == true;
