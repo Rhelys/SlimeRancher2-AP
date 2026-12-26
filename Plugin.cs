@@ -124,6 +124,7 @@ public class ApUpdateBehaviour : MonoBehaviour
     private static readonly Action _tMapTracker   = SlimeRancher2AP.UI.MapTracker.Tick;
     private static readonly Action _tTextClient   = SlimeRancher2AP.UI.TextClient.Tick;
     private static readonly Action _tFabCost      = SlimeRancher2AP.Archipelago.FabricatorCostScaler.Tick;
+    private static readonly Action _tCalls        = SlimeRancher2AP.Archipelago.RancherCallTuner.Tick;
     private static readonly Action _tCraftEvents  = SlimeRancher2AP.Archipelago.CraftEventRecorder.Tick;
     private static readonly Action _tSaveFlush    = () => Plugin.Instance?.SaveManager?.Flush();
 
@@ -174,6 +175,7 @@ public class ApUpdateBehaviour : MonoBehaviour
         Prof.Time("MapTracker",           _tMapTracker);
         Prof.Time("TextClient",           _tTextClient);
         Prof.Time("FabricatorCostScaler", _tFabCost);
+        Prof.Time("RancherCallTuner",     _tCalls);
         Prof.Time("CraftEventRecorder",   _tCraftEvents);
 #if DEBUG
         SlimeRancher2AP.Utils.DebugTrace.Once("Update.5 — after TrapHandler.Tick");
@@ -222,6 +224,7 @@ public class ApUpdateBehaviour : MonoBehaviour
                 SlimeRancher2AP.UI.ApPopup.Reset();
                 SlimeRancher2AP.Archipelago.PrismacoreFulfiller.Rearm();
                 SlimeRancher2AP.Archipelago.FabricatorCostScaler.OnSceneChanged();
+                SlimeRancher2AP.Archipelago.RancherCallTuner.OnSceneChanged();
                 // The upgrade model is repopulated by Push on the next save load.
                 SlimeRancher2AP.Archipelago.ItemHandler.ResetUpgradeRestoreState();
                 SlimeRancher2AP.UI.ApPopup.Prewarm();

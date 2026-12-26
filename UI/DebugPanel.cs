@@ -220,6 +220,9 @@ public class DebugPanel : MonoBehaviour
 
         y = SectionLabel(x, y, $"Drone Access Key  (on: {Plugin.Instance.ApClient.SlotData?.DroneAccessKey.ToString() ?? "-"})");
         y = ItemBtn(x, y, "Drone Access Key",                     ItemTable.DroneAccessKey);
+
+        y = SectionLabel(x, y, $"Rancher Contact  (on: {Archipelago.RancherCallTuner.IsActive}, held {Archipelago.RancherCallTuner.Held}/{Archipelago.RancherCallTuner.Total})");
+        y = ItemBtn(x, y, "Progressive Rancher Contact",          ItemTable.ProgressiveRancherContact);
     }
 
     private float DrawPageFiller(float x, float y)
@@ -563,6 +566,9 @@ public class DebugPanel : MonoBehaviour
         y += BtnH + Gap;
         if (GUI.Button(new Rect(x, y, PanelW, BtnH), "Dump Conversation Conditions"))
             LocationDumper.DumpConversationConditions();
+        y += BtnH + Gap;
+        if (GUI.Button(new Rect(x, y, PanelW, BtnH), "Dump Conversation Selection (cooldowns, state)"))
+            ConversationDumper.Dump();
         y += BtnH + Gap;
         if (GUI.Button(new Rect(x, y, PanelW, BtnH), "Dump Prismacore State"))
             LocationDumper.DumpPrismacoreState();

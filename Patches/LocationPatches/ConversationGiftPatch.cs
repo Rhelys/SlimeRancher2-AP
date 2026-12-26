@@ -233,17 +233,13 @@ internal static class ConversationActiveTrackerPatch
     {
         if (Plugin.Instance == null || !Plugin.Instance.ModEnabled) return false;
 
-        var mode = Plugin.Instance.ApClient?.SlotData?.ConversationChecks
-                   ?? ConversationCheckMode.Off;
-        if (mode == ConversationCheckMode.Off) return false;
-
         var debugName = ActiveConversationDebugName;
         if (string.IsNullOrEmpty(debugName)) return false;
 
         if (!LocationTable.TryGetByConversation(debugName, out var loc) || loc is null)
             return false;
 
-        return LocationTable.IsConversationIncluded(loc.Type, mode);
+        return LocationTable.IsConversationCheck(loc, Plugin.Instance.ApClient?.SlotData);
     }
 
     /// <summary>

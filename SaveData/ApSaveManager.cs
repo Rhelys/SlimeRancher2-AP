@@ -46,6 +46,7 @@ public class ApSaveManager
     private ConfigEntry<string>? _visitedZones;
     private ConfigEntry<long>?   _newbucksEarned;
     private ConfigEntry<int>?    _shopCatalogsHeld;
+    private ConfigEntry<int>?    _rancherContactsHeld;
     private ConfigEntry<string>? _appliedEphemeralIndices;
     private ConfigEntry<string>? _deferredItemIndices;
     private ConfigEntry<string>? _associatedSaveName;
@@ -76,6 +77,7 @@ public class ApSaveManager
     private volatile bool _saveBound       = false;
     private long _newbucksEarnedVal = 0;
     private int  _shopCatalogsHeldVal = 0;
+    private int  _rancherContactsHeldVal = 0;
     private bool _goalReachedVal = false;
 
     // Mutators set _dirty; Flush() writes everything in one Save — per frame, before
@@ -101,6 +103,10 @@ public class ApSaveManager
     /// <see cref="Archipelago.ShopCatalogHandler"/> uses it as a floor.
     /// </summary>
     public int  ShopCatalogsHeld => _shopCatalogsHeldVal;
+
+    /// <summary>Progressive Rancher Contact copies applied; kept for the same reason
+    /// (<see cref="Archipelago.RancherCallTuner"/>).</summary>
+    public int  RancherContactsHeld => _rancherContactsHeldVal;
 
     /// <summary>True once <see cref="OnConnected"/> has started for the current session.</summary>
     public bool HasActiveSession => _sessionActive;
@@ -224,6 +230,7 @@ public class ApSaveManager
             _visitedZones            = null;
             _newbucksEarned          = null;
             _shopCatalogsHeld        = null;
+            _rancherContactsHeld     = null;
             _appliedEphemeralIndices = null;
             _deferredItemIndices     = null;
             _associatedSaveName      = null;
@@ -265,6 +272,7 @@ public class ApSaveManager
                 _visitedZones!.Value            = string.Join(",", _visitedZoneSet);
                 _newbucksEarned!.Value          = _newbucksEarnedVal;
                 _shopCatalogsHeld!.Value        = _shopCatalogsHeldVal;
+                _rancherContactsHeld!.Value     = _rancherContactsHeldVal;
                 _appliedEphemeralIndices!.Value = string.Join(",", _ephemeralSet);
                 _deferredItemIndices!.Value     = string.Join(",", _deferredSet);
                 _plortsSold!.Value              = string.Join(",", _plortsSoldMap.Select(kv => $"{kv.Key}:{kv.Value}"));
@@ -357,6 +365,9 @@ public class ApSaveManager
         _shopCatalogsHeld        = _saveFile.Bind("Progress", "ShopCatalogsHeld", 0,
             "Progressive Shop Catalog copies applied to this save. Persisted so the shop shows " +
             "the right waves offline, where the server snapshot is unavailable.");
+        _rancherContactsHeld     = _saveFile.Bind("Progress", "RancherContactsHeld", 0,
+            "Progressive Rancher Contact copies applied to this save. Persisted so the right " +
+            "ranchers can call offline, where the server snapshot is unavailable.");
         _appliedEphemeralIndices = _saveFile.Bind("Progress", "AppliedEphemeralIndices", "",
             "Comma-separated item indices of filler/trap items already applied — never re-applied on replay");
         _deferredItemIndices     = _saveFile.Bind("Progress", "DeferredItemIndices", "",
@@ -438,6 +449,7 @@ public class ApSaveManager
         _lastItemIdx        = _lastItemIndex.Value;
         _newbucksEarnedVal  = _newbucksEarned.Value;
         _shopCatalogsHeldVal = _shopCatalogsHeld?.Value ?? 0;
+        _rancherContactsHeldVal = _rancherContactsHeld?.Value ?? 0;
         Logger.Info($"[AP] OnConnected: _lastItemIdx loaded from disk = {_lastItemIdx}");
 
         _scoutData.Clear();
@@ -569,6 +581,15 @@ public class ApSaveManager
     {
         if (_saveFile == null || count <= _shopCatalogsHeldVal) return;
         _shopCatalogsHeldVal = count;
+        MarkDirty();
+    }
+
+    /// <summary>Raises the held count to <paramref name="count"/>, never lowers it (see
+    /// <see cref="RaiseShopCatalogsHeld"/>).</summary>
+    public void RaiseRancherContactsHeld(int count)
+    {
+        if (_saveFile == null || count <= _rancherContactsHeldVal) return;
+        _rancherContactsHeldVal = count;
         MarkDirty();
     }
 

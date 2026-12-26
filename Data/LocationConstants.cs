@@ -450,74 +450,50 @@ public static class LocationConstants
     public const long Conv_Viktor_FlagCurious           = 819762;  // ViktorGift_FlagCurious      → FlagCurious
 
     // =========================================================================
-    // CONVERSATION NON-GIFT (story / lore / deflect): 819763–819816
+    // CONVERSATION NON-GIFT (story / lore): 819763–819816
     // =========================================================================
 
-    // Viktor — story + deflect
+    // Viktor — story
     public const long Conv_Viktor_StoryCipher1          = 819763;  // ViktorStoryCipher1
     public const long Conv_Viktor_StoryCipher2          = 819764;  // ViktorStoryCipher2
     public const long Conv_Viktor_StoryCipher3          = 819765;  // ViktorStoryCipher3
-    public const long Conv_Viktor_Deflect1              = 819766;  // ViktorDeflect1
-    public const long Conv_Viktor_Deflect2              = 819767;  // ViktorDeflect2
-    public const long Conv_Viktor_Deflect3              = 819768;  // ViktorDeflect3
 
-    // Mochi — story + deflect
+    // Mochi — story
     public const long Conv_Mochi_StoryDrones1           = 819769;  // MochiStoryDrones1
     public const long Conv_Mochi_StoryDrones2           = 819770;  // MochiStoryDrones2
-    public const long Conv_Mochi_Deflect1               = 819771;  // MochiDeflect1
-    public const long Conv_Mochi_Deflect2               = 819772;  // MochiDeflect2
-    public const long Conv_Mochi_Deflect3               = 819773;  // MochiDeflect3
 
-    // Ogden — story + deflect
+    // Ogden — story
     public const long Conv_Ogden_StoryRainbow1          = 819774;  // OgdenStoryRainbow1
     public const long Conv_Ogden_StoryRainbow2          = 819775;  // OgdenStoryRainbow2
     public const long Conv_Ogden_StoryRainbow3          = 819776;  // OgdenStoryRainbow3
-    public const long Conv_Ogden_Deflect1               = 819777;  // OgdenDeflect1
-    public const long Conv_Ogden_Deflect2               = 819778;  // OgdenDeflect2
-    public const long Conv_Ogden_Deflect3               = 819779;  // OgdenDeflect3
 
-    // Thora — story + deflect
+    // Thora — story
     public const long Conv_Thora_StoryBigNews1          = 819780;  // ThoraStoryBigNews1
     public const long Conv_Thora_StoryBigNews2          = 819781;  // ThoraStoryBigNews2
     public const long Conv_Thora_StoryBigNews3          = 819782;  // ThoraStoryBigNews3
-    public const long Conv_Thora_Deflect1               = 819783;  // ThoraDeflect1
-    public const long Conv_Thora_Deflect2               = 819784;  // ThoraDeflect2
-    public const long Conv_Thora_Deflect3               = 819785;  // ThoraDeflect3
 
     // BOb — misc non-gift
     public const long Conv_BOb_Yolky1                   = 819786;  // BObYolky1
 
-    // Gigi — all non-gift conversations
+    // Gigi — randomize_gigi_conversations
     public const long Conv_Gigi_Intro                   = 819787;  // GigiIntro
     public const long Conv_Gigi_IntroAlt                = 819788;  // GigiIntroAlt
     public const long Conv_Gigi_Hub                     = 819789;  // GigiHub
     public const long Conv_Gigi_ShadowPlort             = 819790;  // GigiShadowPlort
     public const long Conv_Gigi_Architecture            = 819791;  // GigiArchitecture
     public const long Conv_Gigi_Detector                = 819792;  // GigiDetector
-    public const long Conv_Gigi_DetectorAlt             = 819793;  // GigiDetectorAlt
     public const long Conv_Gigi_Secret                  = 819794;  // GigiSecret
     public const long Conv_Gigi_DreamWorld              = 819795;  // GigiDreamWorld
     public const long Conv_Gigi_DreamGold               = 819796;  // GigiDreamGold
     public const long Conv_Gigi_EndTemp                 = 819797;  // GigiEndTemp
-    public const long Conv_Gigi_BadConnection           = 819798;  // GigiBadConnection
     public const long Conv_Gigi_EnteringTerrarium       = 819799;  // GigiEnteringTerrarium
     public const long Conv_Gigi_MiniatureMuseum         = 819800;  // GigiMiniatureMuseum
     public const long Conv_Gigi_OutsideGoldRoom         = 819801;  // GigiOutsideGoldRoom
     public const long Conv_Gigi_AlcoveWithTree          = 819802;  // GigiAlcoveWithTree
     public const long Conv_Gigi_Core_Intro              = 819803;  // GigiCore_Intro
     public const long Conv_Gigi_RewardsKiosk            = 819804;  // GigiRewardsKiosk
-    public const long Conv_Gigi_RewardsKiosk_PlortReminder     = 819805;  // GigiRewardsKiosk_PlortReminder
-    public const long Conv_Gigi_RewardsKiosk_HarmonizerReminder = 819806; // GigiRewardsKiosk_HarmonizerReminder
-    public const long Conv_Gigi_RewardsKiosk_PostGameDialog    = 819807;  // GigiRewardsKiosk_PostGameDialog
-    public const long Conv_Gigi_RewardsKiosk_BossFightPrompt   = 819808;  // GigiRewardsKiosk_BossFightPrompt
-    public const long Conv_Gigi_Core_HarmonizerQuest    = 819809;  // GigiCore_HarmonizerQuest
     public const long Conv_Gigi_Core_HydroShower        = 819810;  // GigiCore_HydroShower
-    public const long Conv_Gigi_Core_NeedsWaterTank     = 819811;  // GigiCore_NeedsWaterTank
     public const long Conv_Gigi_Core_StartFight         = 819812;  // GigiCore_StartFight
-    public const long Conv_Gigi_Core_StartFightAlt      = 819813;  // GigiCore_StartFightAlt
-    public const long Conv_Gigi_Core_RetryFight         = 819814;  // GigiCore_RetryFight
-    public const long Conv_Gigi_Core_FightComplete      = 819815;  // GigiCore_FightComplete
-    public const long Conv_Gigi_Core_PostGame           = 819816;  // GigiCore_PostGame
 
     // NPC intro calls (each NPC's first call; its gift becomes a check)
     public const long Conv_Thora_IntroCall              = 819817;  // ThoraIntroCall

@@ -1,6 +1,6 @@
 ﻿namespace SlimeRancher2AP.Data;
 
-public enum ItemType { RegionAccess, Upgrade, Gadget, Filler, Useful, UpgradeComponent, Trap, ConservatoryExpansion, RanchPlot, PrismaShard, ShopCatalog, Palette, Harmonizer, LocationKey }
+public enum ItemType { RegionAccess, Upgrade, Gadget, Filler, Useful, UpgradeComponent, Trap, ConservatoryExpansion, RanchPlot, PrismaShard, ShopCatalog, Palette, Harmonizer, LocationKey, RancherContact }
 
 /// <summary>Describes a single Archipelago item this game can send or receive.</summary>
 public record ItemInfo(long Id, string Name, ItemType Type);
@@ -119,6 +119,10 @@ public static class ItemTable
     // Drone Access Key: 819576 (drone_access_key). Always global — one key opens every
     // Research Drone, archive pages included.
     public const long DroneAccessKey = 819576;
+
+    // Progressive Rancher Contact: 819577 (progressive_rancher_contact) — copy N lets the
+    // next rancher make their intro call (RancherCallTuner).
+    public const long ProgressiveRancherContact = 819577;
 
     // Filler — Newbucks: 819580–819582
     public const long Newbucks250  = 819580;
@@ -344,6 +348,9 @@ public static class ItemTable
 
         // Drone Access Key
         new(DroneAccessKey,                 "Drone Access Key",                    ItemType.LocationKey),
+
+        // Progressive Rancher Contact
+        new(ProgressiveRancherContact,      "Progressive Rancher Contact",         ItemType.RancherContact),
 
         // Conservatory Expansions
         new(ExpansionGully,     "The Gully Access",     ItemType.ConservatoryExpansion),

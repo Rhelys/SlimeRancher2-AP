@@ -363,7 +363,7 @@ public static class LocationDumper
         log.LogInfo("[AP-Dump] =========== CONVERSATION CONDITIONS DUMP END ===========");
     }
 
-    private static void LogQueryChildren(
+    internal static void LogQueryChildren(
         BepInEx.Logging.ManualLogSource log,
         Il2CppSystem.Collections.Generic.List<IGameQueryComponent> children,
         string indent,
@@ -393,7 +393,9 @@ public static class LocationDumper
                 double days = 0;
                 try { days = timeQuery._daysSinceEvent; } catch { }
                 var innerChild = timeQuery._child;
-                log.LogInfo($"{indent}[{i}] TimeSinceEvent(>={days:F1} days):");
+                string flags = "";
+                try { flags = $", required={timeQuery._requireEventFired}, first={timeQuery._useFirstOccurence}"; } catch { }
+                log.LogInfo($"{indent}[{i}] TimeSinceEvent(>={days:F1} days{flags}):");
                 if (innerChild != null)
                 {
                     var innerAsQuery = innerChild.TryCast<IGameQueryComponent>();
@@ -448,6 +450,13 @@ public static class LocationDumper
                         resolvedName = $" → '{cName}'";
                 }
                 // StringEvent: the DataKey is the key itself.
+                else if (typeName == "UpgradeEventQueryComponent")
+                {
+                    // The DataKey is the upgrade's UniqueId.
+                    var upgrade = Resources.FindObjectsOfTypeAll<UpgradeDefinition>()
+                        .FirstOrDefault(u => u.UniqueId.ToString() == dataKey);
+                    if (upgrade != null) resolvedName = $" → '{upgrade.name}'";
+                }
 
                 log.LogInfo($"{indent}[{i}] {typeName}  dataKey='{dataKey}'{resolvedName}  count={count}");
                 continue;

@@ -5,8 +5,8 @@ using SlimeRancher2AP.Data;
 namespace SlimeRancher2AP.Patches.LocationPatches;
 
 /// <summary>
-/// A conversation's first completion (<c>FixedConversation.RecordPlayed</c>) is its check, per
-/// <see cref="ConversationCheckMode"/> — once per conversation, however many gift pages it has.
+/// A conversation's first completion (<c>FixedConversation.RecordPlayed</c>) is its check, when this seed
+/// has it (<see cref="LocationTable.IsConversationCheck"/>) — once per conversation, however many gift pages it has.
 /// </summary>
 [HarmonyPatch(typeof(FixedConversation), nameof(FixedConversation.RecordPlayed))]
 internal static class ConversationRecordedPatch
@@ -34,29 +34,25 @@ internal static class ConversationRecordedPatch
 
         if (__state) return; // already played — re-read, not a first completion
 
-        var mode = Plugin.Instance.ApClient?.SlotData?.ConversationChecks
-                   ?? ConversationCheckMode.Off;
-        if (mode == ConversationCheckMode.Off) return;
-
         if (string.IsNullOrEmpty(debugName)) return;
 
         if (!LocationTable.TryGetByConversation(debugName, out var loc) || loc is null)
         {
-            // Excluded on purpose, or a new conversation not yet mapped.
+            // Excluded on purpose (deflects, repeat gifts, post-game), or new and not yet mapped.
             Logger.Info(
                 $"[AP-Conv] Unmapped conversation completed: '{debugName}'");
             return;
         }
 
-        if (!LocationTable.IsConversationIncluded(loc.Type, mode))
+        if (!LocationTable.IsConversationCheck(loc, Plugin.Instance.ApClient?.SlotData))
         {
             Logger.Info(
-                $"[AP-Conv] Conversation excluded by mode={mode}: '{debugName}' (type={loc.Type})");
+                $"[AP-Conv] Not a check in this seed: '{debugName}' (type={loc.Type})");
             return;
         }
 
         Logger.Info(
-            $"[AP-Conv] Check: '{loc.Name}' (id={loc.Id}  debug='{debugName}'  mode={mode})");
+            $"[AP-Conv] Check: '{loc.Name}' (id={loc.Id}  debug='{debugName}')");
 
         Plugin.Instance.ApClient?.SendCheck(loc.Id);
 

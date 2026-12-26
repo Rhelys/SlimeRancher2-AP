@@ -48,8 +48,14 @@ public enum LocationType
     /// <summary>Decorative gift. <see cref="ConversationCheckMode.All"/> only.</summary>
     ConversationDecoGift,
 
-    /// <summary>Story, lore or deflect dialogue. <see cref="ConversationCheckMode.All"/> only.</summary>
+    /// <summary>Story or lore. <see cref="ConversationCheckMode.All"/> only.</summary>
     ConversationNonGift,
+
+    /// <summary>
+    /// Gigi's conversations at her Grey Labyrinth projectors
+    /// (<see cref="SlimeRancher2AP.Archipelago.SlotData.RandomizeGigiConversations"/>).
+    /// </summary>
+    ConversationGigi,
 
     /// <summary>
     /// Conservatory expansion terminal (<c>randomize_conservatory_expansions</c>).
@@ -84,14 +90,14 @@ public enum LocationType
     KioskReward,
 }
 
-/// <summary>Which conversations are checks (slot data <c>"conversation_checks"</c>).</summary>
+/// <summary>Which CommStation calls are checks (slot data <c>"conversation_checks"</c>).</summary>
 public enum ConversationCheckMode
 {
     /// <summary>None; ranchers give vanilla gifts.</summary>
     Off         = 0,
     /// <summary>Only conversations with zone or chain access conditions.</summary>
     Conditional = 1,
-    /// <summary>Every conversation, including decorative gifts and story.</summary>
+    /// <summary>Every call, including decorative gifts and story. Not Gigi, and never deflects.</summary>
     All         = 2,
 }
 
@@ -666,62 +672,38 @@ public static class LocationTable
         new(LocationConstants.Conv_Viktor_StoryCipher1,         "Viktor: Cipher 1",                        LocationType.ConversationNonGift, "Viktor", "ViktorStoryCipher1"),
         new(LocationConstants.Conv_Viktor_StoryCipher2,         "Viktor: Cipher 2",                        LocationType.ConversationNonGift, "Viktor", "ViktorStoryCipher2"),
         new(LocationConstants.Conv_Viktor_StoryCipher3,         "Viktor: Cipher 3",                        LocationType.ConversationNonGift, "Viktor", "ViktorStoryCipher3"),
-        new(LocationConstants.Conv_Viktor_Deflect1,             "Viktor: Deflect 1",                       LocationType.ConversationNonGift, "Viktor", "ViktorDeflect1"),
-        new(LocationConstants.Conv_Viktor_Deflect2,             "Viktor: Deflect 2",                       LocationType.ConversationNonGift, "Viktor", "ViktorDeflect2"),
-        new(LocationConstants.Conv_Viktor_Deflect3,             "Viktor: Deflect 3",                       LocationType.ConversationNonGift, "Viktor", "ViktorDeflect3"),
 
         new(LocationConstants.Conv_Mochi_StoryDrones1,          "Mochi: Drone Story 1",                    LocationType.ConversationNonGift, "Mochi", "MochiStoryDrones1"),
         new(LocationConstants.Conv_Mochi_StoryDrones2,          "Mochi: Drone Story 2",                    LocationType.ConversationNonGift, "Mochi", "MochiStoryDrones2"),
-        new(LocationConstants.Conv_Mochi_Deflect1,              "Mochi: Deflect 1",                        LocationType.ConversationNonGift, "Mochi", "MochiDeflect1"),
-        new(LocationConstants.Conv_Mochi_Deflect2,              "Mochi: Deflect 2",                        LocationType.ConversationNonGift, "Mochi", "MochiDeflect2"),
-        new(LocationConstants.Conv_Mochi_Deflect3,              "Mochi: Deflect 3",                        LocationType.ConversationNonGift, "Mochi", "MochiDeflect3"),
 
         new(LocationConstants.Conv_Ogden_StoryRainbow1,         "Ogden: Rainbow Story 1",                  LocationType.ConversationNonGift, "Ogden", "OgdenStoryRainbow1"),
         new(LocationConstants.Conv_Ogden_StoryRainbow2,         "Ogden: Rainbow Story 2",                  LocationType.ConversationNonGift, "Ogden", "OgdenStoryRainbow2"),
         new(LocationConstants.Conv_Ogden_StoryRainbow3,         "Ogden: Rainbow Story 3",                  LocationType.ConversationNonGift, "Ogden", "OgdenStoryRainbow3"),
-        new(LocationConstants.Conv_Ogden_Deflect1,              "Ogden: Deflect 1",                        LocationType.ConversationNonGift, "Ogden", "OgdenDeflect1"),
-        new(LocationConstants.Conv_Ogden_Deflect2,              "Ogden: Deflect 2",                        LocationType.ConversationNonGift, "Ogden", "OgdenDeflect2"),
-        new(LocationConstants.Conv_Ogden_Deflect3,              "Ogden: Deflect 3",                        LocationType.ConversationNonGift, "Ogden", "OgdenDeflect3"),
 
         new(LocationConstants.Conv_Thora_StoryBigNews1,         "Thora: Big News 1",                       LocationType.ConversationNonGift, "Thora", "ThoraStoryBigNews1"),
         new(LocationConstants.Conv_Thora_StoryBigNews2,         "Thora: Big News 2",                       LocationType.ConversationNonGift, "Thora", "ThoraStoryBigNews2"),
         new(LocationConstants.Conv_Thora_StoryBigNews3,         "Thora: Big News 3",                       LocationType.ConversationNonGift, "Thora", "ThoraStoryBigNews3"),
-        new(LocationConstants.Conv_Thora_Deflect1,              "Thora: Deflect 1",                        LocationType.ConversationNonGift, "Thora", "ThoraDeflect1"),
-        new(LocationConstants.Conv_Thora_Deflect2,              "Thora: Deflect 2",                        LocationType.ConversationNonGift, "Thora", "ThoraDeflect2"),
-        new(LocationConstants.Conv_Thora_Deflect3,              "Thora: Deflect 3",                        LocationType.ConversationNonGift, "Thora", "ThoraDeflect3"),
 
         new(LocationConstants.Conv_BOb_Yolky1,                  "BOb: Yolky 1",                            LocationType.ConversationConditional, "BOb", "BObYolky1"),
 
-        new(LocationConstants.Conv_Gigi_Intro,                  "Gigi: Intro",                             LocationType.ConversationNonGift, "Gigi", "GigiIntro"),
-        new(LocationConstants.Conv_Gigi_IntroAlt,               "Gigi: Intro Alt",                         LocationType.ConversationNonGift, "Gigi", "GigiIntroAlt"),
-        new(LocationConstants.Conv_Gigi_Hub,                    "Gigi: Hub",                               LocationType.ConversationNonGift, "Gigi", "GigiHub"),
-        new(LocationConstants.Conv_Gigi_ShadowPlort,            "Gigi: Shadow Plort",                      LocationType.ConversationNonGift, "Gigi", "GigiShadowPlort"),
-        new(LocationConstants.Conv_Gigi_Architecture,           "Gigi: Architecture",                      LocationType.ConversationNonGift, "Gigi", "GigiArchitecture"),
-        new(LocationConstants.Conv_Gigi_Detector,               "Gigi: Detector",                          LocationType.ConversationNonGift, "Gigi", "GigiDetector"),
-        new(LocationConstants.Conv_Gigi_DetectorAlt,            "Gigi: Detector Alt",                      LocationType.ConversationNonGift, "Gigi", "GigiDetectorAlt"),
-        new(LocationConstants.Conv_Gigi_Secret,                 "Gigi: Secret",                            LocationType.ConversationNonGift, "Gigi", "GigiSecret"),
-        new(LocationConstants.Conv_Gigi_DreamWorld,             "Gigi: Dream World",                       LocationType.ConversationNonGift, "Gigi", "GigiDreamWorld"),
-        new(LocationConstants.Conv_Gigi_DreamGold,              "Gigi: Dream Gold",                        LocationType.ConversationNonGift, "Gigi", "GigiDreamGold"),
-        new(LocationConstants.Conv_Gigi_EndTemp,                "Gigi: End (Temp)",                        LocationType.ConversationNonGift, "Gigi", "GigiEndTemp"),
-        new(LocationConstants.Conv_Gigi_BadConnection,          "Gigi: Bad Connection",                    LocationType.ConversationNonGift, "Gigi", "GigiBadConnection"),
-        new(LocationConstants.Conv_Gigi_EnteringTerrarium,      "Gigi: Entering Terrarium",                LocationType.ConversationNonGift, "Gigi", "GigiEnteringTerrarium"),
-        new(LocationConstants.Conv_Gigi_MiniatureMuseum,        "Gigi: Miniature Museum",                  LocationType.ConversationNonGift, "Gigi", "GigiMiniatureMuseum"),
-        new(LocationConstants.Conv_Gigi_OutsideGoldRoom,        "Gigi: Outside Gold Room",                 LocationType.ConversationNonGift, "Gigi", "GigiOutsideGoldRoom"),
-        new(LocationConstants.Conv_Gigi_AlcoveWithTree,         "Gigi: Alcove With Tree",                  LocationType.ConversationNonGift, "Gigi", "GigiAlcoveWithTree"),
-        new(LocationConstants.Conv_Gigi_Core_Intro,             "Gigi: Core Intro",                        LocationType.ConversationNonGift, "Gigi", "GigiCore_Intro"),
-        new(LocationConstants.Conv_Gigi_RewardsKiosk,           "Gigi: Rewards Kiosk",                     LocationType.ConversationNonGift, "Gigi", "GigiRewardsKiosk"),
-        new(LocationConstants.Conv_Gigi_RewardsKiosk_PlortReminder,       "Gigi: Plort Reminder",          LocationType.ConversationNonGift, "Gigi", "GigiRewardsKiosk_PlortReminder"),
-        new(LocationConstants.Conv_Gigi_RewardsKiosk_HarmonizerReminder,  "Gigi: Harmonizer Reminder",     LocationType.ConversationNonGift, "Gigi", "GigiRewardsKiosk_HarmonizerReminder"),
-        new(LocationConstants.Conv_Gigi_RewardsKiosk_PostGameDialog,      "Gigi: Post-Game Dialog",        LocationType.ConversationNonGift, "Gigi", "GigiRewardsKiosk_PostGameDialog"),
-        new(LocationConstants.Conv_Gigi_RewardsKiosk_BossFightPrompt,     "Gigi: Boss Fight Prompt",       LocationType.ConversationNonGift, "Gigi", "GigiRewardsKiosk_BossFightPrompt"),
-        new(LocationConstants.Conv_Gigi_Core_HarmonizerQuest,  "Gigi: Harmonizer Quest",                  LocationType.ConversationNonGift, "Gigi", "GigiCore_HarmonizerQuest"),
-        new(LocationConstants.Conv_Gigi_Core_HydroShower,      "Gigi: Hydro Shower",                      LocationType.ConversationNonGift, "Gigi", "GigiCore_HydroShower"),
-        new(LocationConstants.Conv_Gigi_Core_NeedsWaterTank,   "Gigi: Needs Water Tank",                  LocationType.ConversationNonGift, "Gigi", "GigiCore_NeedsWaterTank"),
-        new(LocationConstants.Conv_Gigi_Core_StartFight,       "Gigi: Start Fight",                       LocationType.ConversationNonGift, "Gigi", "GigiCore_StartFight"),
-        new(LocationConstants.Conv_Gigi_Core_StartFightAlt,    "Gigi: Start Fight Alt",                   LocationType.ConversationNonGift, "Gigi", "GigiCore_StartFightAlt"),
-        new(LocationConstants.Conv_Gigi_Core_RetryFight,       "Gigi: Retry Fight",                       LocationType.ConversationNonGift, "Gigi", "GigiCore_RetryFight"),
-        new(LocationConstants.Conv_Gigi_Core_FightComplete,    "Gigi: Fight Complete",                    LocationType.ConversationNonGift, "Gigi", "GigiCore_FightComplete"),
-        new(LocationConstants.Conv_Gigi_Core_PostGame,         "Gigi: Post Game",                         LocationType.ConversationNonGift, "Gigi", "GigiCore_PostGame"),
+        new(LocationConstants.Conv_Gigi_Intro,                  "Gigi: Intro",                             LocationType.ConversationGigi, "Gigi", "GigiIntro"),
+        new(LocationConstants.Conv_Gigi_IntroAlt,               "Gigi: Intro Alt",                         LocationType.ConversationGigi, "Gigi", "GigiIntroAlt"),
+        new(LocationConstants.Conv_Gigi_Hub,                    "Gigi: Hub",                               LocationType.ConversationGigi, "Gigi", "GigiHub"),
+        new(LocationConstants.Conv_Gigi_ShadowPlort,            "Gigi: Shadow Plort",                      LocationType.ConversationGigi, "Gigi", "GigiShadowPlort"),
+        new(LocationConstants.Conv_Gigi_Architecture,           "Gigi: Architecture",                      LocationType.ConversationGigi, "Gigi", "GigiArchitecture"),
+        new(LocationConstants.Conv_Gigi_Detector,               "Gigi: Detector",                          LocationType.ConversationGigi, "Gigi", "GigiDetector"),
+        new(LocationConstants.Conv_Gigi_Secret,                 "Gigi: Secret",                            LocationType.ConversationGigi, "Gigi", "GigiSecret"),
+        new(LocationConstants.Conv_Gigi_DreamWorld,             "Gigi: Dream World",                       LocationType.ConversationGigi, "Gigi", "GigiDreamWorld"),
+        new(LocationConstants.Conv_Gigi_DreamGold,              "Gigi: Dream Gold",                        LocationType.ConversationGigi, "Gigi", "GigiDreamGold"),
+        new(LocationConstants.Conv_Gigi_EndTemp,                "Gigi: End (Temp)",                        LocationType.ConversationGigi, "Gigi", "GigiEndTemp"),
+        new(LocationConstants.Conv_Gigi_EnteringTerrarium,      "Gigi: Entering Terrarium",                LocationType.ConversationGigi, "Gigi", "GigiEnteringTerrarium"),
+        new(LocationConstants.Conv_Gigi_MiniatureMuseum,        "Gigi: Miniature Museum",                  LocationType.ConversationGigi, "Gigi", "GigiMiniatureMuseum"),
+        new(LocationConstants.Conv_Gigi_OutsideGoldRoom,        "Gigi: Outside Gold Room",                 LocationType.ConversationGigi, "Gigi", "GigiOutsideGoldRoom"),
+        new(LocationConstants.Conv_Gigi_AlcoveWithTree,         "Gigi: Alcove With Tree",                  LocationType.ConversationGigi, "Gigi", "GigiAlcoveWithTree"),
+        new(LocationConstants.Conv_Gigi_Core_Intro,             "Gigi: Core Intro",                        LocationType.ConversationGigi, "Gigi", "GigiCore_Intro"),
+        new(LocationConstants.Conv_Gigi_RewardsKiosk,           "Gigi: Rewards Kiosk",                     LocationType.ConversationGigi, "Gigi", "GigiRewardsKiosk"),
+        new(LocationConstants.Conv_Gigi_Core_HydroShower,      "Gigi: Hydro Shower",                      LocationType.ConversationGigi, "Gigi", "GigiCore_HydroShower"),
+        new(LocationConstants.Conv_Gigi_Core_StartFight,       "Gigi: Start Fight",                       LocationType.ConversationGigi, "Gigi", "GigiCore_StartFight"),
 
         // -------------------------------------------------------------------------
         // RADIANT SLIMEPEDIA ENTRIES (819821–819842) — EntryName = RadiantSlimePediaEntry.name
@@ -1070,6 +1052,7 @@ public static class LocationTable
                       && l.Type != LocationType.ConversationKeyGift
                       && l.Type != LocationType.ConversationDecoGift
                       && l.Type != LocationType.ConversationNonGift
+                      && l.Type != LocationType.ConversationGigi
                       && l.Type != LocationType.RegionGate               // detected via RegionTable/PlortDoorPoller; PB posKey duplicates PlortDoor_EmberValley_4
                       && l.Type != LocationType.Harmonizer               // keyed by switch ID via _byHarmonizerSwitchId
                       && l.Type != LocationType.KioskReward)             // keyed by reward ID via _byKioskRewardId
@@ -1090,7 +1073,8 @@ public static class LocationTable
         = All.Where(l => l.Type == LocationType.ConversationConditional
                       || l.Type == LocationType.ConversationKeyGift
                       || l.Type == LocationType.ConversationDecoGift
-                      || l.Type == LocationType.ConversationNonGift)
+                      || l.Type == LocationType.ConversationNonGift
+                      || l.Type == LocationType.ConversationGigi)
              .ToDictionary(l => l.GameObjectName);
 
     /// <summary>
@@ -1196,19 +1180,33 @@ public static class LocationTable
 
     /// <summary>Look up a conversation location by debug name.</summary>
     public static bool TryGetByConversation(string debugName, out LocationInfo? info)
-        => _byConversationDebugName.TryGetValue(debugName, out info);
+        => _byConversationDebugName.TryGetValue(
+            // Owning the Disruption Detector swaps this talk for its other version, for good.
+            debugName == "GigiDetectorAlt" ? "GigiDetector" : debugName, out info);
 
-    /// <summary>Whether a conversation type is a check under the current <see cref="ConversationCheckMode"/>.</summary>
-    public static bool IsConversationIncluded(LocationType type, ConversationCheckMode mode)
-        => mode switch
+    /// <summary>Gigi's conversations, by ID.</summary>
+    public static IReadOnlyList<LocationInfo> GigiConversations { get; }
+        = All.Where(l => l.Type == LocationType.ConversationGigi).OrderBy(l => l.Id).ToList();
+
+    /// <summary>
+    /// Whether a conversation is a check in this seed. From slot data rather than
+    /// <c>IsLocationInSeed</c>, which is empty offline.
+    /// </summary>
+    public static bool IsConversationCheck(LocationInfo loc, SlimeRancher2AP.Archipelago.SlotData? slot)
+    {
+        if (slot == null) return false;
+        // Only made after a Yolky encounter, so the apworld drops it with the other RNG checks.
+        if (slot.ExcludeRngSlimes && loc.Id == LocationConstants.Conv_BOb_Yolky1) return false;
+        return loc.Type switch
         {
-            ConversationCheckMode.Conditional => type == LocationType.ConversationConditional,
-            ConversationCheckMode.All         => type == LocationType.ConversationConditional
-                                             || type == LocationType.ConversationKeyGift
-                                             || type == LocationType.ConversationDecoGift
-                                             || type == LocationType.ConversationNonGift,
-            _                                 => false,   // Off
+            LocationType.ConversationGigi        => slot.RandomizeGigiConversations,
+            LocationType.ConversationConditional => slot.ConversationChecks != ConversationCheckMode.Off,
+            LocationType.ConversationKeyGift
+                or LocationType.ConversationDecoGift
+                or LocationType.ConversationNonGift => slot.ConversationChecks == ConversationCheckMode.All,
+            _ => false,
         };
+    }
 
     /// <summary>Look up a location by its numeric ID.</summary>
     public static LocationInfo? GetById(long id)

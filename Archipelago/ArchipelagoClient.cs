@@ -329,7 +329,8 @@ public class ArchipelagoClient
                     SlotData = SlotData.Parse(success.SlotData);
                     Logger.Info(
                         $"[AP] SlotData: goal='{SlotData.Goal}' region_access_mode='{SlotData.RegionAccessMode}' " +
-                        $"conversation_checks='{SlotData.ConversationChecks}' " +
+                        $"conversation_checks='{SlotData.ConversationChecks}' gigi={SlotData.RandomizeGigiConversations} " +
+                        $"call_waits={SlotData.ConversationWaitTime}% contacts={SlotData.ProgressiveRancherContact} " +
                         $"weather_freq_mult={SlotData.WeatherFrequencyMultiplier} force_heavy={SlotData.ForceHeavyWeather} " +
                         $"all_radiant={SlotData.AllRadiantSlimes} radiant_mult={SlotData.RadiantSpawnRateMultiplier} " +
                         $"start_harvester={SlotData.StartWithResourceHarvester} " +
@@ -610,6 +611,7 @@ public class ArchipelagoClient
             // Counts cached from the dead session's history; recount from the new one.
             RanchPlotHandler.MarkDirty();
             ShopCatalogHandler.MarkDirty();
+            RancherCallTuner.MarkDirty();
             PrismaShardHandler.MarkDirty();
 
             // A goal reached during the outage could not be reported then.
@@ -767,6 +769,7 @@ public class ArchipelagoClient
         RanchPlotHandler.Reset();
         PrismaShardHandler.Reset();
         ShopCatalogHandler.Reset();
+        RancherCallTuner.Reset();
         HarmonizerHandler.Reset();
         Patches.UiPatches.ShopCatalogNotice.Reset();
         PrismacoreFulfiller.Reset();

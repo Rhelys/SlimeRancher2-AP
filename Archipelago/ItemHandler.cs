@@ -129,6 +129,10 @@ public static class ItemHandler
             case ItemType.RanchPlot:             ApplyRanchPlot(item, null, itemIndex);        break;
             case ItemType.Harmonizer:            HarmonizerHandler.Apply(item, null, itemIndex); break;
             case ItemType.LocationKey:           ApplyLocationKey(item);                       break;
+            case ItemType.RancherContact:
+                Plugin.Instance.SaveManager.RaiseRancherContactsHeld(RancherCallTuner.Held + 1);
+                AnnounceRancherContact();
+                break;
 #if DEBUG
             case ItemType.ShopCatalog:
                 // Persisted count, so the debug grant uses the live path.
@@ -259,6 +263,13 @@ public static class ItemHandler
                     $"[AP] Prisma Shard received — {PrismaShardHandler.Collected}/" +
                     $"{PrismaShardHandler.Required}");
                 break;
+            case ItemType.RancherContact:
+                // Counter only, like the Shop Catalog. RancherCallTuner.Tick opens the call.
+                Plugin.Instance.SaveManager.RaiseRancherContactsHeld(
+                    CopiesReceivedThrough(ItemTable.ProgressiveRancherContact, itemIndex));
+                RancherCallTuner.MarkDirty();
+                AnnounceRancherContact();
+                break;
             case ItemType.ShopCatalog:
                 // Counter only. Persisted because the server snapshot reads 0 offline. Set from
                 // the copies up to this one, not incremented: a replay must not count it twice.
@@ -320,6 +331,15 @@ public static class ItemHandler
         ["Powderfall Bluffs Access"] = "TeleporterZoneBluffs",
         // Grey Labyrinth has no region access item yet — add when implemented
     };
+
+    private static void AnnounceRancherContact()
+    {
+        int held = RancherCallTuner.Held;
+        var who  = RancherCallTuner.RancherForCopy(held);
+        Logger.Info($"[AP] Progressive Rancher Contact — {held}/{RancherCallTuner.Total}, {who ?? "nobody new"} can call");
+        // The call itself may still be days away, so say what changed.
+        if (who != null) UI.StatusHUD.Instance?.ShowNotification($"{who} can now call you at the CommStation");
+    }
 
     private static void ApplyLocationKey(Data.ItemInfo item)
     {

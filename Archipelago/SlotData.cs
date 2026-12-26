@@ -84,6 +84,15 @@ public class SlotData
     /// <summary>See <see cref="ConversationCheckMode"/>; values <c>"none"</c>, <c>"conditional"</c>, <c>"all"</c>.</summary>
     public ConversationCheckMode ConversationChecks { get; init; } = ConversationCheckMode.Off;
 
+    /// <summary>Gigi's Grey Labyrinth conversations are checks. False when the Labyrinth is out of scope.</summary>
+    public bool RandomizeGigiConversations { get; init; } = false;
+
+    /// <summary>Percent of the vanilla waits between CommStation calls (<c>RancherCallTuner</c>).</summary>
+    public int ConversationWaitTime { get; init; } = 100;
+
+    /// <summary>Ranchers call only once their Progressive Rancher Contact copy arrives. False when calls are not checks.</summary>
+    public bool ProgressiveRancherContact { get; init; } = false;
+
     public bool DisableTarr { get; init; } = false;
 
     /// <summary>The slimepedia and plort_seller goals skip the excluded entries too.</summary>
@@ -212,6 +221,9 @@ public class SlotData
             RandomizePlotUpgrades    = GetBool(raw, "randomize_plot_upgrades",    defaultVal: false),
             RegionAccessMode            = GetString(raw, "region_access_mode", "vanilla"),
             ConversationChecks          = GetConversationCheckMode(raw, "conversation_checks"),
+            RandomizeGigiConversations  = GetBool(raw, "randomize_gigi_conversations", defaultVal: false),
+            ConversationWaitTime        = (int)Math.Clamp(GetLong(raw, "conversation_wait_time", 100), 10, 200),
+            ProgressiveRancherContact   = GetBool(raw, "progressive_rancher_contact", defaultVal: false),
             DisableTarr                 = GetBool(raw, "disable_tarr",          defaultVal: false),
             ExcludeRngSlimes            = GetBool(raw, "exclude_rng_slimes",    defaultVal: false),
             ExcludeWeatherChecks        = GetBool(raw, "exclude_weather_checks", defaultVal: false),
