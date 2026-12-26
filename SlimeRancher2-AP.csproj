@@ -108,6 +108,11 @@
       <HintPath>$(LibsDir)UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- Canvas / RenderMode — the text client's own overlay canvas -->
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(LibsDir)UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- New Input System — used by DebugPanel for F9 toggle -->
     <Reference Include="Unity.InputSystem">
       <HintPath>$(LibsDir)Unity.InputSystem.dll</HintPath>

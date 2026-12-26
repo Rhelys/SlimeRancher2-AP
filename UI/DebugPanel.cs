@@ -667,6 +667,9 @@ public class DebugPanel : MonoBehaviour
         if (GUI.Button(new Rect(x, y, PanelW, BtnH), "Dump Gold/Lucky Spawn Weights"))
             LocationDumper.DumpGoldLuckySpawnWeights();
         y += BtnH + Gap;
+        if (GUI.Button(new Rect(x, y, PanelW, BtnH), "Dump Map Tracker Logic"))
+            Archipelago.LogicTracker.LogState();
+        y += BtnH + Gap;
 
         GUI.color = Color.white;
         return y;

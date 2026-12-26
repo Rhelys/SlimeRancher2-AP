@@ -162,6 +162,12 @@ public class SlotData
     /// <summary>True when this seed gates shop checks behind catalog items.</summary>
     public bool ShopCatalogActive => ShopCatalogItems > 0 && ShopCatalogWaves.Count > 0;
 
+    /// <summary>
+    /// This seed's resolved access rules, for the map tracker's in-logic markers
+    /// (<see cref="LogicTracker"/>). Null when the apworld sent none or it could not be read.
+    /// </summary>
+    public LogicModel? Logic { get; init; }
+
     public static SlotData Parse(Dictionary<string, object> raw)
     {
         return new SlotData
@@ -216,6 +222,7 @@ public class SlotData
             ShopCatalogItems                = (int)GetLong(raw, "shop_catalog_items", 0),
             ShopCatalogWaves                = GetIntMap(raw, "shop_catalog_waves"),
             PrismaShardsTotal               = (int)GetLong(raw, "prisma_shards_total", 0),
+            Logic                           = LogicModel.Parse(raw.TryGetValue("logic", out var logic) ? logic : null),
         };
     }
 

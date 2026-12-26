@@ -52,6 +52,8 @@ public class ApSaveManager
     private ConfigEntry<string>? _plortsSold;
     private ConfigEntry<bool>?   _goalReached;
     private ConfigEntry<string>? _labyrinthGatesOpened;
+    private ConfigEntry<string>? _hintedLocations;
+    private ConfigEntry<string>? _progressionCounts;
 
     private readonly Dictionary<string, long> _plortsSoldMap = new();   // by plort type name
 
@@ -61,6 +63,10 @@ public class ApSaveManager
     private readonly HashSet<int>    _ephemeralSet    = new();
     // Labyrinth beam-gate keys ("scene:switchName") seen opening, for the labyrinth_open goal.
     private readonly HashSet<string> _labyrinthGateSet = new();
+    // Locations in this world that have been hinted (map tracker). Persisted so they show offline.
+    private readonly HashSet<long>   _hintedSet       = new();
+    // Received progression items by ID (map tracker logic). Persisted so logic shows offline.
+    private readonly Dictionary<long, int> _progressionCountMap = new();
     // Received items still waiting to apply (parked traps, held expansions). Persisted so a
     // disconnect after the watermark passes them re-queues them instead of losing them.
     private readonly HashSet<int>    _deferredSet     = new();
@@ -225,8 +231,12 @@ public class ApSaveManager
             _plortsSoldMap.Clear();
             _goalReached             = null;
             _labyrinthGatesOpened    = null;
+            _hintedLocations         = null;
+            _progressionCounts       = null;
+            _progressionCountMap.Clear();
             _goalReachedVal          = false;
             _labyrinthGateSet.Clear();
+            _hintedSet.Clear();
             _lastItemIdx             = -1;
             _dirty                   = false;
             // The other sets are reloaded by the next bind.
@@ -260,6 +270,8 @@ public class ApSaveManager
                 _plortsSold!.Value              = string.Join(",", _plortsSoldMap.Select(kv => $"{kv.Key}:{kv.Value}"));
                 _goalReached!.Value             = _goalReachedVal;
                 _labyrinthGatesOpened!.Value    = string.Join(",", _labyrinthGateSet);
+                _hintedLocations!.Value         = string.Join(",", _hintedSet);
+                _progressionCounts!.Value       = string.Join(",", _progressionCountMap.Select(kv => $"{kv.Key}:{kv.Value}"));
                 _saveFile.Save();
                 _warnedFlushFailure = false;
             }
@@ -368,6 +380,12 @@ public class ApSaveManager
         _labyrinthGatesOpened    = _saveFile.Bind("Progress", "LabyrinthGatesOpened", "",
             "Comma-separated Grey Labyrinth beam gates seen opening ('scene:switch'), so the " +
             "labyrinth_open goal can be completed across sessions");
+        _hintedLocations         = _saveFile.Bind("Progress", "HintedLocations", "",
+            "Comma-separated location IDs in this world that have been hinted, for the map " +
+            "tracker. Kept so hints still show while offline.");
+        _progressionCounts       = _saveFile.Bind("Progress", "ProgressionItemCounts", "",
+            "Progression items received, as 'itemId:count,...', for the map tracker's logic. " +
+            "Rewritten from the server on every connect; read only while offline.");
 
         _checkedSet.Clear();
         foreach (var s in (_checkedLocations.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -401,6 +419,20 @@ public class ApSaveManager
         _labyrinthGateSet.Clear();
         foreach (var g in (_labyrinthGatesOpened.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             if (!string.IsNullOrWhiteSpace(g)) _labyrinthGateSet.Add(g);
+
+        _hintedSet.Clear();
+        foreach (var s in (_hintedLocations.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+            if (long.TryParse(s, out var id)) _hintedSet.Add(id);
+
+        // "819515:2,819500:1,..."
+        _progressionCountMap.Clear();
+        foreach (var pair in (_progressionCounts.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var sep = pair.IndexOf(':');
+            if (sep > 0 && long.TryParse(pair[..sep], out var itemId)
+                && int.TryParse(pair[(sep + 1)..], out var n) && n > 0)
+                _progressionCountMap[itemId] = n;
+        }
 
         _goalReachedVal     = _goalReached.Value;
         _lastItemIdx        = _lastItemIndex.Value;
@@ -575,11 +607,57 @@ public class ApSaveManager
     }
 
     // -------------------------------------------------------------------------
+    // Hints (map tracker)
+    // -------------------------------------------------------------------------
+
+    /// <summary>True if a location in this world has been hinted. Main thread.</summary>
+    public bool IsHinted(long id) => _hintedSet.Contains(id);
+
+    public int HintedCount => _hintedSet.Count;
+
+    // -------------------------------------------------------------------------
+    // Progression item counts (map tracker logic)
+    // -------------------------------------------------------------------------
+
+    /// <summary>Progression items received, by ID, as last seen online. Main thread.</summary>
+    public IReadOnlyDictionary<long, int> ProgressionCounts => _progressionCountMap;
+
+    /// <summary>
+    /// Replaces the saved counts with the live session's (see <c>LogicTracker</c>). Writes only
+    /// when they changed. Main thread.
+    /// </summary>
+    public void SetProgressionCounts(IReadOnlyDictionary<long, int> counts)
+    {
+        if (_saveFile == null) return;
+        bool same = counts.Count == _progressionCountMap.Count;
+        if (same)
+            foreach (var (id, n) in counts)
+                if (!_progressionCountMap.TryGetValue(id, out var have) || have != n) { same = false; break; }
+        if (same) return;
+        _progressionCountMap.Clear();
+        foreach (var (id, n) in counts) _progressionCountMap[id] = n;
+        MarkDirty();
+    }
+
+    /// <summary>Records a hinted location. Main thread (see <c>HintTracker.Tick</c>).</summary>
+    public void MarkHinted(long id)
+    {
+        if (_saveFile == null || !_hintedSet.Add(id)) return;
+        MarkDirty();
+    }
+
+    // -------------------------------------------------------------------------
     // Scout data
     // -------------------------------------------------------------------------
 
     public PersistedScout? GetScout(long locationId)
         => _scoutData.TryGetValue(locationId, out var s) ? s : null;
+
+    /// <summary>
+    /// Scouted locations — the seed's locations from this mod's table. 0 before the first scout
+    /// of a slot.
+    /// </summary>
+    public int ScoutCount => _scoutData.Count;
 
     public void UpdateAndSaveScoutData(Dictionary<long, PersistedScout> data)
     {

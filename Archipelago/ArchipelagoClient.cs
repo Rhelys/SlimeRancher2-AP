@@ -22,6 +22,30 @@ public class ArchipelagoClient
     public ArchipelagoSession? Session    { get; private set; }
     public SlotData?           SlotData   { get; private set; }
 
+#if DEBUG
+    /// <summary>
+    /// Logs every key the server sent in slot data, sorted, one per line — including keys this
+    /// build doesn't parse, so a missing or misnamed option shows up. Long values (lists,
+    /// per-location tables) are cut short with their full length noted.
+    /// </summary>
+    private static void LogRawSlotData(Dictionary<string, object>? raw)
+    {
+        if (raw == null) { Logger.Info("[AP] SlotData (raw): <null>"); return; }
+        const int MaxValue = 160;
+        var lines = new System.Text.StringBuilder();
+        foreach (var key in raw.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            string value;
+            try { value = Newtonsoft.Json.JsonConvert.SerializeObject(raw[key], Newtonsoft.Json.Formatting.None); }
+            catch { value = raw[key]?.ToString() ?? "null"; }
+            if (value.Length > MaxValue)
+                value = value.Substring(0, MaxValue) + $"… ({value.Length} chars)";
+            lines.Append("\n      ").Append(key).Append(" = ").Append(value);
+        }
+        Logger.Info($"[AP] SlotData (raw, {raw.Count} keys):{lines}");
+    }
+#endif
+
     /// <summary>Restores persisted slot data for an offline session. No-op while connected.</summary>
     public void RestorePersistedSlotData()
     {
@@ -308,6 +332,9 @@ public class ArchipelagoClient
                         $"start_harvester={SlotData.StartWithResourceHarvester} " +
                         $"newbucks_mult={SlotData.NewbucksMultiplier}% vac_shoot_rate={SlotData.VacpackShootRate}% " +
                         $"pod_keys='{SlotData.TreasurePodKeys}' drone_key={SlotData.DroneAccessKey}");
+#if DEBUG
+                    LogRawSlotData(success.SlotData);
+#endif
 
                     if (SlotData.DeathLink)
                     {
@@ -408,6 +435,7 @@ public class ArchipelagoClient
 
                     FlushPendingChecks();
                     _ = ScoutAllLocationsAsync(session);
+                    HintTracker.Start(session);
 
                     Logger.Info(
                         $"[AP] Connected as '{data.SlotName}' (slot {data.Slot}, seed {data.Seed})");
@@ -567,6 +595,7 @@ public class ArchipelagoClient
             $"[AP] Reconnected as '{data.SlotName}' (seed {seed}) — {enqueued} item(s) received " +
             "by the server during the outage.");
         FlushPendingChecks();
+        HintTracker.Start(session);   // hints made during the outage arrive with the initial fetch
 
         _mainThreadActions.Enqueue(() =>
         {
