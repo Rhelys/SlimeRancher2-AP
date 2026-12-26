@@ -120,6 +120,7 @@ public class ApUpdateBehaviour : MonoBehaviour
     private static readonly Action _tHarmonizer   = SlimeRancher2AP.Archipelago.HarmonizerHandler.Tick;
     private static readonly Action _tQol          = SlimeRancher2AP.Patches.PlayerPatches.QualityOfLife.Tick;
     private static readonly Action _tHints        = HintTracker.Tick;
+    private static readonly Action _tAutoHint     = AutoHinter.Tick;
     private static readonly Action _tMapTracker   = SlimeRancher2AP.UI.MapTracker.Tick;
     private static readonly Action _tTextClient   = SlimeRancher2AP.UI.TextClient.Tick;
     private static readonly Action _tSaveFlush    = () => Plugin.Instance?.SaveManager?.Flush();
@@ -167,6 +168,7 @@ public class ApUpdateBehaviour : MonoBehaviour
         Prof.Time("HarmonizerHandler",    _tHarmonizer);
         Prof.Time("QualityOfLife",        _tQol);
         Prof.Time("HintTracker",          _tHints);
+        Prof.Time("AutoHinter",           _tAutoHint);
         Prof.Time("MapTracker",           _tMapTracker);
         Prof.Time("TextClient",           _tTextClient);
 #if DEBUG

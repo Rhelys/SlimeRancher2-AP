@@ -24,8 +24,9 @@ public class SlotData
     public string TreasurePodKeys        { get; init; } = "vanilla";
     public bool   RandomizeMapNodes      { get; init; } = true;
     /// <summary>
-    /// Diagnostics only — never gate on it. Crafts are checks in both modes; the option only
-    /// decides whether they hold shuffled items or their vanilla upgrade.
+    /// Never gate check sending on it. Crafts are checks in both modes; the option only decides
+    /// whether they hold shuffled items or their vanilla upgrade. Read only to reveal the "?"
+    /// upgrades (<c>FabricatorRevealPatch</c>) and to auto-hint crafts (<c>AutoHinter</c>).
     /// </summary>
     public bool   RandomizeFabricator    { get; init; } = true;
     /// <summary>Slimes category entries, except the Radiant Slimes overview (radiant option). Forced on by the slimepedia goal.</summary>

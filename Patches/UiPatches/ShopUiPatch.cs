@@ -286,6 +286,7 @@ internal static class ShopItemButtonPatch
         ShopUiHelper.ShowLogo(__instance._icon);
 
         ApplySoldOut(__instance);
+        Archipelago.AutoHinter.ShopCategoryShown(item!.OwningCategory);
     }
 
     /// <summary>Shows the sold-out overlay on a button whose AP check has been sent.</summary>

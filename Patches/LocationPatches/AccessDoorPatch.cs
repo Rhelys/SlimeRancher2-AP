@@ -77,6 +77,7 @@ internal static class AccessDoorUITextPatch
         }
 
         bool alreadyChecked = Plugin.Instance.SaveManager.IsChecked(locInfo.Id);
+        if (!alreadyChecked) Archipelago.AutoHinter.LocationShown(locInfo.Id);
         // The full name is too long for the panel.
         const string prefix = "Conservatory Expansion: ";
         string title = locInfo.Name.StartsWith(prefix, System.StringComparison.Ordinal)

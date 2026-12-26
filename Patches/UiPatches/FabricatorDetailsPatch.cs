@@ -13,6 +13,18 @@ internal static class FabricatorItemCraftedPatch
         => FabricatorDetailsPatch.UpdateDisplay(__instance, item);
 }
 
+/// <summary>Reports each upgrade drawn in the Fabricator grid to <c>AutoHinter</c>; "?" tiles don't count.</summary>
+[HarmonyPatch(typeof(FabricatorItemButton), nameof(FabricatorItemButton.SetData))]
+internal static class FabricatorItemButtonPatch
+{
+    private static void Postfix(IFabricatableItem item)
+    {
+        var upgrade = item?.TryCast<PlayerUpgradeFabricatableItem>();
+        if (upgrade == null || upgrade.ShouldShowPlaceholder) return;
+        Archipelago.AutoHinter.UpgradeShown(upgrade.UpgradeDefinition?.name);
+    }
+}
+
 /// <summary>
 /// The Fabricator details panel shows the next unsent craft check's name and its scouted item,
 /// via the freeze-localization technique (see <c>ShopUiHelper</c>). Unfrozen for non-upgrades.

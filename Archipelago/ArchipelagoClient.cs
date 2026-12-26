@@ -116,6 +116,9 @@ public class ArchipelagoClient
     public ScoutedItemInfo? GetScoutedItem(long locationId)
         => _liveScoutCache != null && _liveScoutCache.TryGetValue(locationId, out var info) ? info : null;
 
+    /// <summary>True once the login scout has come back.</summary>
+    public bool IsScoutReady => _liveScoutCache != null;
+
     // The seed's location IDs, captured on login; null when disconnected.
     private volatile HashSet<long>? _seedLocations;
 
@@ -1218,6 +1221,26 @@ public class ArchipelagoClient
     {
         if (!IsConnected || string.IsNullOrWhiteSpace(text)) return false;
         ObserveSend(Session!.Socket.SendPacketAsync(new SayPacket { Text = text }), "Chat");
+        return true;
+    }
+
+    /// <summary>
+    /// Creates server hints for locations in this world, announcing only new ones. Free of hint
+    /// points. False when offline.
+    /// </summary>
+    /// <remarks>
+    /// Sends the packet itself: <c>ScoutLocationsAsync</c> tracks one request at a time, so a
+    /// reply could complete another call. Only call once <see cref="IsScoutReady"/> — an earlier
+    /// reply would be taken for the login scout's.
+    /// </remarks>
+    public bool SendHints(long[] locationIds)
+    {
+        if (!IsConnected || !IsScoutReady || locationIds.Length == 0) return false;
+        ObserveSend(Session!.Socket.SendPacketAsync(new LocationScoutsPacket
+        {
+            Locations    = locationIds,
+            CreateAsHint = (int)HintCreationPolicy.CreateAndAnnounceOnce,
+        }), "Hint");
         return true;
     }
 

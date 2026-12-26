@@ -83,6 +83,10 @@ internal static class FabricatorPatch
             Plugin.Instance.ApClient.SendCheck(next.Id);
         }
 
+        // The panel moves on to the next tier. Reported here because FabricatorItemDetails.ItemCrafted
+        // never fired its patch in game (2026-12-25), so the hint waited for the next visit.
+        AutoHinter.UpgradeShown(upgradeName);
+
         // Only after SendCheck, for synchronous display refreshes.
         CraftingUpgradeName = null;
     }
@@ -147,5 +151,29 @@ internal static class FabricatorNextLevelDefinitionPatch
 
         __result = upgradeDef.GetUpgradeLevel(checkedCount);
         return false;
+    }
+}
+
+/// <summary>
+/// Shows upgrades the game hides as "?" until their component is found, when their crafts are in
+/// this seed with shuffled items — a hidden check can't be planned for. Only the tile changes:
+/// crafting still needs the component. Vanilla-content seeds keep the "?".
+/// </summary>
+[HarmonyPatch(typeof(PlayerUpgradeFabricatableItem), "get_ShouldShowPlaceholder")]
+internal static class FabricatorRevealPatch
+{
+    private static void Postfix(PlayerUpgradeFabricatableItem __instance, ref bool __result)
+    {
+        if (!__result || !FabricatorPatch.IsEnabled) return;
+        if (Plugin.Instance.ApClient.SlotData?.RandomizeFabricator != true) return;
+
+        var upgradeName = __instance.UpgradeDefinition?.name;
+        if (string.IsNullOrEmpty(upgradeName)) return;
+
+        // Grey Labyrinth and Gold Plort crafts can be left out of a seed. Scout data covers offline.
+        if (LocationTable.GetFabricatorCrafts(upgradeName).Any(l =>
+                Plugin.Instance.ApClient.IsLocationInSeed(l.Id)
+                || Plugin.Instance.SaveManager.GetScout(l.Id) != null))
+            __result = false;
     }
 }
