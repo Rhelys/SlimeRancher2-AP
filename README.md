@@ -103,9 +103,9 @@ Connection details are saved automatically and pre-filled on the next launch.
 ## Slime Rancher 2 AI Usage Disclosure
 
 - This implementation does **not** use any AI-generated art assets
-- Generative AI is used for the following activities:
+- Generative AI is used for the following development activities:
    - IL2CPP decompilation assistance and understanding how the functions are implemented in the game files
-   - Initial Harmony (game-hooking framework) patch base implementation for each feature
+   - Harmony (game-hooking framework) patch implementation and research for each feature
    - Keeping location names, IDs, and logic rules consistent across the C# mod and Python apworld
    - Bug identification on a recurring cadence
    - Performance profiling and optimization

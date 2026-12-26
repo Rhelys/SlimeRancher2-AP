@@ -29,8 +29,28 @@ dotnet build -c Release
 dotnet restore
 ```
 
+**Never run `-t:Compile` as a quick check.** It leaves an `obj` DLL without the embedded logo, and the next
+normal build ships that file as up to date (seen 2026-12-26). While the game is running the copy step
+fails after a slow retry, so wait for the game to close instead.
+
 The debug post-build step copies all output DLLs to:
 `<GameDir>\BepInEx\plugins\SlimeRancher2-AP\`
+
+---
+
+## Release tracking — `NEXT_RELEASE.md`
+
+`NEXT_RELEASE.md` in this repo's root lists everything in scope for the next release, for the mod
+**and** the apworld. It is a local file, kept out of git by `.git/info/exclude`: never commit it.
+
+- **Update it in the same turn as any meaningful change** to either repo: a feature, option, fix, logic
+  or balance change, or anything else a player or the release needs to know. Skip refactors with no
+  effect, comment edits and work in progress that was reverted.
+- Describe the net result since the last release, not the history. If a later change alters or removes
+  something already listed, edit that line. Bugs that never shipped don't belong in it.
+- Mark built-but-unconfirmed items 🧪 and remove the mark once the maintainer confirms them in game. Keep the
+  "Before release" checklist current.
+- Release notes are written from this file. Once a release is published, reset it for the next version.
 
 ---
 
@@ -51,6 +71,7 @@ This is **BepInEx 6 IL2CPP**. Many patterns from BepInEx 5 (Mono) tutorials do n
 | Legacy Input | `UnityEngine.Input` | SR2 uses **New Input System**: `UnityEngine.InputSystem.Keyboard.current` |
 | GUI scrollviews | `GUI.BeginScrollView` works | `GUI.BeginScrollView` **is stripped** in IL2CPP builds — do not use |
 | `GUI.Window` / function delegates | Works | `GUI.WindowFunction` delegate creation **fails** — draw directly in `OnGUI` |
+| `new GUIStyle(GUI.skin.box)` | Works | Copy constructor **is stripped** — `MissingMethodException` when the calling method is compiled, i.e. on every call, even if that line never runs. Use the skin's styles as they are |
 
 ### IL2CPP-Specific Gotchas Encountered
 
@@ -61,12 +82,21 @@ This is **BepInEx 6 IL2CPP**. Many patterns from BepInEx 5 (Mono) tutorials do n
 - **`System.Random` vs `UnityEngine.Random` ambiguity** — qualify as `System.Random` explicitly when both are in scope.
 - **`using` directives needed for interop types** — game types live in namespaces like `Il2CppMonomiPark.SlimeRancher.Economy`; always check the `apis/` decompiled file for the correct namespace.
 - **Removing an entry from a ScriptableObject's serialized list can DESTROY the asset** — if that list was the asset's last native reference, the game's `Resources.UnloadUnusedAssets` sweep (runs a few seconds after scene load) destroys it; it then reads as Unity-null and cannot be re-added. Caching an interop wrapper does NOT protect it (wrappers hold weak handles). Pin with `asset.hideFlags |= HideFlags.DontUnloadUnusedAsset` BEFORE detaching (see `RanchPlotHandler.SnapshotCategories`).
+- **An injected class's IL2CPP reference fields are invisible to the garbage collector**, inherited
+  ones included: ClassInjector never sets the class's `has_references`. Whatever such a field points to
+  must also be held by a static C# field (its wrapper is a strong handle), or it is collected and its
+  memory reused. That put one of Gigi's lines on the pause menu entry (`TextClient._modelLabel`).
 - **A fatal `Unhandled exception. System.NullReferenceException` with no stack trace** (in
   `BepInEx/ErrorLog.log`) means a fault inside an Il2CppInterop-generated trampoline — those
   frames are omitted from traces, and an exception inside a mod patch or `Update` would instead
   be caught and logged. Suspect a Harmony patch on a tiny native method (see "Never hook
   `BaseUIInteractable.OnInteractInput`"). To bisect, set `InstantFlushing = true` in
   `BepInEx.cfg` first — otherwise the log loses its last lines on a crash.
+- **Use `is null`, not `== null`, on interop value types that define `operator ==`** (e.g.
+  `IdentCostEntry`). The generated operator unboxes both operands, so comparing with `null`
+  throws a managed `NullReferenceException`. That aborted the whole Fabricator cost pass on its
+  first ingredient. Unity objects are the opposite case: keep `== null` there, because only
+  Unity's operator detects a destroyed object.
 - **Reassigning a UI model's `IsAvailable`/`IsHidden` delegate while its menu is open corrupts the pooled list views** (entries render another item's title/cost), and the game re-installs fresh closures on every menu bind anyway — gate menu content by filtering the data-source list, not by wrapping delegates.
 
 ---
@@ -84,7 +114,7 @@ ApUpdateBehaviour           ← Injected MonoBehaviour for per-frame queue proce
 2. **Items received**: AP server → `session.Items.ItemReceived` (network thread) → `_itemQueue` → `ApUpdateBehaviour.Update()` → `ItemHandler.Apply()` (main thread only)
 3. **Location checks**: Game event → Harmony Postfix patch → `ArchipelagoClient.SendCheck(id)` → `session.Locations.CompleteLocationChecks()`
 4. **DeathLink**: Player death → `PlayerDeathPatch` → `DeathLinkHandler.SendDeath()` | Received death → `_pendingDeaths` queue → `ProcessDeathQueue()` (main thread) → `KillPlayer()`
-5. **Save state**: `ApSaveManager` writes `BepInEx ConfigFile` keyed by `{seed}_{slotName}` — persists checked locations and item index high-water mark
+5. **Save state**: `ApSaveManager` writes `BepInEx ConfigFile` keyed by `{seed}_{slotName}` — persists checked locations and item index high-water mark. At login, anything persisted must be written **after** `SaveManager.OnConnected` binds the file. A write before that is skipped on a seed's first connect: slot data was, so a new seed played once and then reloaded offline had no options or map-tracker logic. Likewise, **`Connect()` begins with `Disconnect()`**, which unbinds the save and clears `SlotData`. So `LoadGamePatch` must bind the offline save and restore slot data *after* calling `Connect()`. Before 2026-12-20 it did so before, and the auto-connect undid it at once: offline play had no slot data and no bound save.
 
 ### Reconnect / Item Deduplication
 
@@ -139,7 +169,14 @@ The Python apworld lives in the sibling repo:
 **It is the authoritative spec for item IDs/names (`items.py`), location IDs/names
 (`locations.py`), option keys and semantics (`options.py`), and slot data keys
 (`fill_slot_data()` in `__init__.py`).** When checking intended behaviour, grep the apworld
-first — do not rely on this file's quick-reference tables or on memory. The old
+first — do not rely on this file's quick-reference tables or on memory.
+
+**Names must match the apworld too, not just IDs.** After renaming any location or item in the
+apworld, run `python tools/namecheck/check-names.py` (exits 1 on drift; `--fix` rewrites
+`LocationTable.cs` / `ItemTable.cs` to the apworld's names). It is a local utility, kept out of
+git by `.git/info/exclude`, so it exists only in the maintainer's checkout. Item names are functional:
+`LocationKeys` stores a received key under the server's item name and looks it up under
+`ItemTable`'s. Location names are what the mod's "Checked …" text shows. The old
 `APWORLD_DESIGN.md` planning document has been removed; it predated the implementation and
 had drifted from it.
 
@@ -170,7 +207,8 @@ Quick reference only — verify against the apworld before relying on a range.
 | 819630–819684 | Slimepedia — Resources (55; 819684 = Sprinkles, opt-in via `randomize_sanctuary`) |
 | 819700–819716 | Conversations — Key Gifts + Intro Calls |
 | 819715–819762 | Conversations — Deco Gifts (decorative blueprints) |
-| 819763–819816 | Conversations — Non-Gifts (story, deflect, Gigi) |
+| 819763–819786 | Conversations — Story (12; the 12 "deflect" IDs in this range are retired, never checks) |
+| 819787–819812 | Conversations — Gigi (18, `randomize_gigi_conversations`, only with the Grey Labyrinth in scope; the other IDs up to 819816 are retired) |
 | 819817–819820 | Conversations — NPC Intro Calls (Thora/Ogden/Mochi/BOb) |
 | 819821–819842 | Radiant Slimepedia (22) |
 | 819843–819845 | Region Gate Switches (3, locations/bundled mode) |
@@ -194,10 +232,11 @@ Quick reference only — verify against the apworld before relying on a range.
 | 819558–819560 | Gadgets — Dash Pad, Spring Pad, Portable Water Tap (optional: pooled while slots remain, like the Warp Depots and Dream Lantern T2 — apworld `_OPTIONAL_ITEM_NAMES`) |
 | 819561 | Disruption Detector (one copy, whenever the Grey Labyrinth is in scope; optional — after the Warp Depots in `_OPTIONAL_ITEM_NAMES`) |
 | 819563–819564 | Gadgets — Refinery Link, Portable Fabricator (one each, optional — pooled while slots remain; Mochi's vanilla Refinery Link gift is always suppressed, so a seed that drops it has none) |
-| 819565–819569 | Harmonizer items, one per bell (`randomize_harmonizers`; progression only for the fight goals) |
+| 819565–819569 | Harmonizer items, one per bell (`randomize_harmonizers`; always progression) |
 | 819570 | Nullifier (whenever the Grey Labyrinth is in scope; grants the `Harmonizer` gadget blueprint) |
 | 819571–819575 | Treasure Pod Keys (`treasure_pod_keys`: 819571 global; 819572–819575 per zone — RF (also the Conservatory's pods), EV, SS, PB) |
 | 819576 | Drone Access Key (`drone_access_key`; global only — every Research Drone and archive page) |
+| 819577 | Progressive Rancher Contact (×5, `progressive_rancher_contact`; one switch for all five, never a variable count) |
 | 819580–819605 | Filler (Newbucks / Plort / Craft Caches) |
 | 819610–819611 | Slime Ring (filler), Weather Change (useful) |
 | 819612–819616 | Traps (Tarr Spawn, Teleport, Tarr Rain, Vac Spew, Vac Fill) |
@@ -389,9 +428,9 @@ apworld puts in them:
   (`VANILLA_FABRICATOR_ITEMS` in the apworld's `items.py`, an exact 1:1 cover of the 38 craft
   locations by the 38 upgrade item copies).
 
-Because of this, **no mod code may gate on `SlotData.RandomizeFabricator`** — the field is
-retained for diagnostics only. Gating on it leaves all 38 crafts unsendable in a
-non-randomized seed, and therefore unobtainable. `FabricatorPatch.IsEnabled` is the single
+Because of this, **no check-sending code may gate on `SlotData.RandomizeFabricator`**. Gating on
+it leaves all 38 crafts unsendable in a non-randomized seed, and therefore unobtainable. Only two
+display features read it: `FabricatorRevealPatch` and `AutoHinter` (see Auto-hints). `FabricatorPatch.IsEnabled` is the single
 switch every fabricator patch consults, and it checks only mod-enabled + active session.
 
 The vanilla upgrade grant is suppressed in both modes: `FabricatorUpgradeBlockPatch` blocks
@@ -400,8 +439,37 @@ every `UpgradeModel.IncrementUpgradeLevel` except those wrapped by
 the AP item pipeline — one application, not two. That suppression keys off the same
 `IsEnabled`, so widening it automatically covers the non-randomized case.
 
+Blocking the grant also stops the game recording its `vacUpgradePurchased` event (data key =
+`UpgradeDefinition.UniqueId`, count = tiers bought), seen by reading save files on 2026-12-26.
+`CraftEventRecorder` raises it instead, on each craft and once per save load for earlier crafts.
+
 Requires the matching apworld: an older one sending `randomize_fabricator: false` produces a
 seed with no fabricator locations, and the mod will send 38 checks the server does not have.
+
+### Fabricator cost scaling (`Archipelago/FabricatorCostScaler.cs`)
+
+`fabricator_resource_cost` and `fabricator_newbucks_cost` (10–200 %, rounded up, at least 1)
+scale every Fabricator recipe: each `UpgradeDefinition` level's `_costs` and each
+`GadgetDefinition.CraftingCosts`. A `PurchaseCost` holds three lists. Only `IdentCosts`
+(plorts, resources) and `_currencyCosts` (Newbucks) are scaled. `ComponentCosts`, the upgrade
+components that are AP items, is never touched. An ident cost naming a component's
+identifiable type is skipped as well.
+
+Recipes are shared ScriptableObjects, so the scaler records each vanilla amount the first time
+it sees it and always sets `vanilla × percent`. It re-applies when the percentages change
+(on connect, on an offline restore, and on disconnect, which restores vanilla), and once 2 s
+after each scene change. A rescan scans gadgets only and skips any already scaled at the
+current percentages (tracked by instance ID). Loading a save brings in 4 gadgets after the
+connect-time pass; all 15 upgrades are present from the start. **Each `FindObjectsOfTypeAll`
+costs about 10 ms, even on a ScriptableObject type** (measured in game), so the
+upgrade-component names are cached until the percentages change. The `PurchaseCost` getter returns a boxed copy, but that copy shares the
+asset's lists, so writing into them changes the asset. `IdentCostEntry` is a value type, and
+the list indexer returns a boxed copy of it. **Never assign it back with `list[i] = entry`.**
+Confirmed in game, that wrote garbage over the element: `IdentType` became null (Fabricator UI
+"key cannot be null" errors) and `Amount` became junk. The scaler writes `Amount` in place in
+the list's `_items` array, using offsets from the IL2CPP runtime. Before writing, it checks
+that the computed address holds the `IdentType` pointer and `Amount` the game reported for that
+element, and it skips the write if they don't match. There is no Harmony patch. Logic is unaffected: the apworld rules use components and zones, never amounts.
 
 ---
 
@@ -583,6 +651,208 @@ text. Driven by the apworld's `item_notifications` option (`none` / `progression
 - Hooked at the single success path in `ItemHandler.Apply` (where the watermark advances), not
   at the individual `Notify()` call sites, so a requeued item cannot announce itself twice.
 - Test without a server: F9 → Misc → "Test: Major popup" / "Test: Burst of 8".
+
+## Map Tracker (`UI/MapTracker.cs`, `Archipelago/HintTracker.cs`)
+
+The tracker draws a marker on the vanilla map for each AP location that has a world position,
+PopTracker-style:
+- **Unchecked:** a dot coloured by location type.
+- **Hinted:** a larger dot with a pulsing pink ring.
+- **Checked:** a dim grey dot. Config `[Map Tracker] ShowChecked = false` hides it.
+
+Turn the tracker off with `[Map Tracker] Enabled`. Polled from Update, with no Harmony patch.
+
+A legend panel on the map's left edge doubles as the filter. It has one row per check type on the
+page (a drone and its archive page share the "Research Drones & Archives" row) plus a "Checked
+locations" row, and clicking a row toggles it. Each row is a `[Map Tracker] Show<Type>` config
+entry, which is the only way to set it with a gamepad. Clicks are hit-tested by hand in Update,
+like hover. A legend click does not place a map waypoint (confirmed in game).
+
+Facts verified in game (2026-12-12), so don't re-probe them:
+- **The map is open while `SceneContext.Instance.MapDirector._viewModel` is non-null.**
+  `FindObjectOfType<MapUI>()` misses it, but `Resources.FindObjectsOfTypeAll<MapUI>()` finds it.
+- **A map position is world (x, z), centre-relative, 1:1.** It matches `Map.GetMapPosition`.
+  The game's own markers use top-left anchors, so don't copy their anchors.
+- **Zoom and pan transform a parent of the `Map`.** Children of the Map follow with no
+  repositioning. Markers are counter-scaled by `MapUI._viewModel._mapZoom` so they keep a
+  constant size on screen.
+- **There are two pages, `MainWorldMap` and `LabyrinthMap`.** Labyrinth coordinates overlap the
+  main world, so markers are filtered by page (scene `zoneLab*`).
+  `Map.GetWorldArea()` is only the anchor rect, not the map's edge: it excludes Powderfall Bluffs.
+- **The canvas is ScreenSpaceOverlay,** so `RectTransform.position` is in screen pixels (used for
+  hover). The hover tooltip is a TextMeshPro panel on the MapUI canvas. Don't use IMGUI for it:
+  the default box is translucent and unreadable over fog, and a custom `GUIStyle` can't be built
+  (its copy constructor is stripped).
+- **`MapDirector.Markers` is empty,** so gordo positions cannot be read from it.
+
+Only this seed's locations are shown: those with scout data, or every positioned location before
+the first scout.
+
+Positions come from the location's position key. Gordos, research drones (and their archive
+pages), Conservatory terminals, harmonizer bells, the EV/SS gate switches and the kiosk have none,
+so they take theirs from `Data/MapPositions.cs`. That table was captured in game on 2026-12-12
+(game 1.3) by a debug collector that has since been removed. If a game update moves these objects,
+or a new location of these types is added, restore `Utils/MapPositionCollector.cs` from git
+history; it recorded each position as its zone loaded. Markers that share a spot are spread side
+by side.
+
+**Logic** (`Archipelago/LogicTracker.cs`): an unchecked marker the seed's logic does not expect
+yet is drawn washed out (its type colour faded toward grey, full size), and its tooltip says
+"Out of logic" with a "Needs:" list. The apworld exports its resolved rule-builder rules in slot
+data under `logic` (`logic_export.py` documents the format, and its test checks the export
+against the generator's own `can_reach`). Rules come with the seed's options applied, so the mod
+evaluates them with item counts alone: regions to a fixpoint from region 0, then each location
+is in logic when its region is reached and its rule passes. **Count received copies of the IDs
+in the export's `progression` list, never by item flags.** The generator's state counts only
+progression copies, and a few items are progression in some seeds and filler in others. But the
+server sends starting inventory (location -2) and cheat-console `/send`/`!getitem` items
+(location -1) with flags 0 (`MultiServer.py`), so a flag filter dropped them. Seen in game: a
+precollected Resource Harvester left every Fabricator craft out of logic, and a `/send` of Ember
+Valley Access left the zone washed out. Counting by ID is exact because the apworld classifies
+items by name, never per copy; the export test checks that. Counts are saved in the AP save
+(`ProgressionItemCounts`) whenever they change online and read only offline. A seed without
+`logic` shows markers as before. F9 → Dumps 2 → "Dump Map Tracker Logic" logs reached regions
+and every out-of-logic location with what it needs.
+
+Hints: `HintTracker` subscribes with `DataStorage.TrackHints` on login and on every reconnect,
+keeps hints whose `FindingPlayer` is this slot, and persists them through
+`ApSaveManager.MarkHinted`, so they show offline. Both requests go through `SendPacketAsync` and
+are never waited on.
+
+## Auto-hints (`Archipelago/AutoHinter.cs`)
+
+Opening the shop, the Fabricator or an expansion terminal hints the **progression** items it shows
+(never useful, filler or traps). Always on: there is no apworld option, by the maintainer's
+decision (2026-12-25). Verified in game 2026-12-25: Fabricator hints on opening, no repeats on
+reopening, the next tier after a craft, the "?" reveal, terminals, and the shop (a locked catalog
+wave is hinted only once its catalog arrives).
+
+- UI patches only report what was drawn. `AutoHinter.Tick` sends one batch 0.5 s after the last
+  report. Checked and already hinted locations are skipped. Offline visits are dropped, not queued.
+- **Shop:** everything on sale in the category whose buttons were drawn. The game leaves out
+  zone-gated items; `ShopCatalogHandler.IsUnlocked` leaves out closed waves.
+- **Fabricator:** each drawn upgrade's next uncrafted tier, and the following tier after a craft.
+  "?" tiles don't count. Skipped when `randomize_fabricator` is off. The craft is reported from
+  `FabricatorPatch`, not `FabricatorItemDetails.ItemCrafted`: that patch never fired in game.
+- **"?" tiles** (upgrades whose first tier needs a component not yet found) are revealed by
+  `FabricatorRevealPatch` (`get_ShouldShowPlaceholder`) when `randomize_fabricator` is on and the
+  upgrade has a craft in the seed. Crafting still needs the component.
+- **The packet is `LocationScouts` with `create_as_hint: 2`**, sent directly. It costs no hint
+  points and announces only new hints. Don't use `ScoutLocationsAsync`: the library tracks one
+  scout at a time, so a reply can complete the wrong call. For the same reason nothing is sent
+  before the login scout returns (`IsScoutReady`).
+
+## Text Client (`UI/TextClient.cs`)
+
+An Archipelago chat and hints panel, opened from an **ARCHIPELAGO** entry in the in-game pause
+menu (after Options). The title screen has no pause menu, so it has no entry. Verified in game
+on 2026-12-13.
+
+- **Chat view.** The server's message feed (`MessageLog.OnMessageReceived`) is formatted on the
+  network thread into TMP rich text, using each part's `MessagePart.Color`. It is queued and
+  drained on the main thread, and kept while the panel is closed (last 1,000 lines). Enter sends
+  the line as `SayPacket` through `ArchipelagoClient.SendChat` — never `session.Say`, which is
+  synchronous (see "Never send synchronously"). Plain text is chat, `!…` goes to the server as a
+  command, and `/…` is a local command: `/help`, `/hints`, `/received`, `/missing`, `/checked`,
+  `/clear`. Chat is not echoed locally: the server sends it back. Debug builds log every
+  received message with its type.
+- **Hints view** (Tab). Built from its own `TrackHints` + `GetHintsAsync` subscription, which
+  keeps hints on **both** sides — unlike `HintTracker`, which keeps only this world's locations.
+  Groups: your items still to find, items in your world for others, found. Ordered by item type
+  (progression first), then hint status, then server order. Hint points and cost come from
+  `RoomState`, re-read every second because no event announces them.
+- **Players view** (Tab again, or `/players`). One row per slot on our team (slot 0 and
+  item-link groups left out): `#`, name, game, status. Status comes from the server's read-only
+  `client_status_<team>_<slot>` keys (`TrackClientStatus` + `GetClientStatusAsync`, subscribed
+  once per session when the view is first shown). The server sets Connected when a slot's first
+  client logs in and Unknown when its last one leaves; Ready/Playing are sent only by some
+  clients, so they show as Connected, Unknown as Disconnected. Goal is permanent.
+- `TextClient.AttachSession` is called next to `HintTracker.Start` on login and on every
+  reconnect. Only the latest session's events are kept.
+
+How the panel sits over the pause menu — all confirmed in game, don't re-probe:
+- **The entry** is `ApPauseItemModel`, an injected `PauseItemModel` subclass (registered in
+  `Plugin.Load`) whose `InvokeBehavior`/`DisplayItem` overrides are honoured through the vtable,
+  with no Harmony patch. It is inserted into the `PauseItemModelList` asset, and into the
+  `_pausedItems` of any idle `PauseMenuRoot` — never into an open one.
+- **The bed's sleep menu is also built from `PauseMenuButton`s**, so finding some doesn't mean they are the
+  pause menu's. `TickPauseLabel` looks again while the pause menu opens until our entry turns up.
+- **The label.** There are **no `PauseItemViewHolder` components** in the scene, and the empty
+  `LocalizedString` cannot be matched by reference. The pause buttons are `PauseMenuButton`
+  objects under `PauseItemsList` (a `StaticItemsDataListView`). The entry's button keeps the
+  prefab placeholder "Label". While paused, the client finds the `PauseMenuButton`s once per
+  scene. Every frame, it treats a button as ours if its `_label.StringReference` is empty or
+  the button still shows the placeholder. For that button it disables the
+  `LocalizeStringEvent` and writes the text. If a frozen button is later rebound to a vanilla
+  entry, the client re-enables its event. Don't wait for `PauseMenuGoalDisplay.CachedRoot`:
+  its scan backs off, and a quick pause showed "Label" for seconds. **The panel itself must not
+  rely on it either.** `Open` finds the active in-scene `PauseMenuRoot` (`FindOpenPauseRoot`)
+  and watches that root to notice the menu closing. Using the cached root, an entry clicked
+  ~2 s after pausing saw "no menu", closed in the same frame, and left the paused input map
+  switched off. The game then ignored all input and looked frozen (seen in game, 2026-12-20).
+  `Open` refuses to start without a root, so the map is never disabled without one to restore.
+- **Blocking the menu's keys takes two steps.** `PauseMenuRoot.UnfocusUI()` stops Esc closing
+  the menu, but W/S still moved the list. Disabling the game's paused-UI input map
+  (`GameContext.Instance.InputDirector._paused.Map`) stopped that, and the game never
+  re-enabled it while the panel was open. Focusing our input field, `DirectionalInput.Disable()`
+  and disabling the adapter view each did nothing. On close, the map is re-enabled and
+  `FocusUI()` called only once Esc is released, or the menu acts on the same key.
+- **The game calls our entry's `DisplayItem()` while it builds the pause menu.** That is the
+  "menu is opening" signal for `PauseMenuGoalDisplay.OnMenuOpening`; its root scan otherwise backs
+  off to 8 s, and time in any other paused screen (shop, Fabricator) used the backoff up.
+- **The pause menu showed through** the panel, so its `CanvasGroup` alpha is set to 0 while open
+  and restored on close.
+- Keys are read from `Keyboard.current` in Update, edge-detected from `isPressed`. The text
+  field is a runtime `TMP_InputField` built on an inactive GameObject and then activated.
+- The panel is its own ScreenSpaceOverlay canvas (sorting order 5000), which needs the
+  `UnityEngine.UIModule` reference (`libs/`).
+
+## CommStation calls (`Archipelago/RancherCallTuner.cs`)
+
+`docs/conversations_en.md` (same file in the apworld) lists every call with its trigger and earliest
+day. It comes from the F9 → Dumps → "Dump Conversation Selection" output of 2026-12-25 (game 1.3).
+
+- **Three layers pick a call:** the rancher (`_introCall`), its `ConversationListProvider`s (each with
+  conditions, a cooldown in days, and `random`/`linear`) and each `FixedConversation`'s own
+  conditions. **Most zone gates are on the providers**, so dumping conversation conditions alone
+  misses them: Mochi's story list needs one of four EV/SS drones and Ogden's needs EV visited, and
+  their gift lists follow from the first story call.
+- **Deflects** (small talk when a rancher has nothing new) are available on demand once the rancher
+  has been met. They are not checks. Prefab gifts and post-game calls aren't either.
+- **`conversation_wait_time`** scales `_daysSinceEvent` and every cooldown, whatever
+  `conversation_checks` is.
+- **Progressive Rancher Contact** (`progressive_rancher_contact`, off by default, needs
+  `conversation_checks`) makes a rancher's intro call unsatisfiable (`_daysSinceEvent` and
+  event `Count` set out of reach) until its copy arrives: Viktor, Mochi, Ogden, Thora, BOb. Every
+  other call waits on the intro, so the rancher is simply "not met yet". Counted like the Shop
+  Catalog, with `RancherContactsHeld` in the AP save for offline play.
+- These are plain numeric fields on classes, so setting them through interop is safe, unlike the
+  Fabricator's value-type list elements. Vanilla numbers are recorded first and restored on disconnect.
+- Whether a conversation is a check comes from slot data (`LocationTable.IsConversationCheck`), never
+  `IsLocationInSeed`, which is empty offline.
+- **Verified in game 2026-12-25:** the contact lock (no call after 3 days' sleep) and the station's
+  alert, which appears the moment the contact arrives. Wait scaling verified 2026-12-26 (Ciphers 1
+  and 2 a day apart at 25%). The lock also holds offline (verified 2026-12-26).
+- **"Viktor: Gadget Introduction"** waits on the upgrade event for `ResourceNodeHarvester`. Holding the
+  AP item does not satisfy it (seen in game), so it needs the craft. Crafting did not either until
+  `CraftEventRecorder` (see Fabricator modes). The catch-up on save load and the
+  recording at the moment of a craft are verified in game (2026-12-26). The call has six gift
+  pages, so `TrimGiftPages` trims the open view's `_pages` to one suppressed gift page, and to none when
+  the conversation is repeated (Gigi offers a blocked Detector every time).
+- **No `FindObjectsOfTypeAll` while a conversation is open** (10-20 ms each): the gift patches use the
+  view passed to `ShowConversation`. Debug builds log fps and mod cost per conversation (`ConversationPerf`).
+- **Gifts whose AP item is the only source** are in `AlwaysApGiftAssets` and blocked by asset, whatever
+  the options: Radiant Projector, Archive Key, Refinery Link, and the Disruption Detector (only with the
+  Labyrinth in scope). Gigi's Detector gift sits in a reply (`GigiDetector_Detector`), which the game
+  stores as its own conversation; replies are never checks, only a projector's opening talk is.
+- **Gigi's projectors** (`ConversationUIActivator`) offer one talk at a time: the first alternate whose
+  condition holds, else the default. State-picked talks can be skipped for good, so only the 18 a
+  player can always get are checks. Never add the reminders, fight or post-game ones. "Bad Connection"
+  is unused: a scan of every asset bundle found only her provider list referring to it. "End (Temp)" is
+  real despite its name (cell `cellHubSwitchRoom`). A projector dumped as `active=False` is usually just
+  out of range: its cell's `Sector` object streams with distance. `GigiDetectorAlt` replaces `GigiDetector` once the
+  Disruption Detector is owned, so either sends that check. Most projectors switch off after the
+  ending, so `CoreRoomControllerPatch` sends the unheard ones on `POST_FIGHT`.
 
 ## Location Keys (`Archipelago/LocationKeys.cs`)
 
