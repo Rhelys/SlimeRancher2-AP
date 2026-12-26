@@ -114,7 +114,12 @@ public class ApSaveManager
     {
         lock (_ioLock)
         {
-            if (_slotDataJson == null || string.IsNullOrEmpty(json)) return;
+            if (string.IsNullOrEmpty(json)) return;
+            if (_slotDataJson == null)
+            {
+                Logger.Warning("[AP] Slot data not persisted: no AP save file is bound yet.");
+                return;
+            }
             if (_slotDataJson.Value == json) return;   // unchanged — avoid rewriting the file
             _slotDataJson.Value = json;
             MarkDirty();

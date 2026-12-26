@@ -300,18 +300,6 @@ public class ArchipelagoClient
                     data.SaveSeedToConfig(Plugin.Instance.Config);
 
                     SlotData = SlotData.Parse(success.SlotData);
-
-                    // Persisted so offline sessions have the options — without them every
-                    // option-gated check bails.
-                    try
-                    {
-                        Plugin.Instance.SaveManager.PersistSlotData(
-                            Newtonsoft.Json.JsonConvert.SerializeObject(success.SlotData));
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warning($"[AP] Could not persist slot data: {ex.Message}");
-                    }
                     Logger.Info(
                         $"[AP] SlotData: goal='{SlotData.Goal}' region_access_mode='{SlotData.RegionAccessMode}' " +
                         $"conversation_checks='{SlotData.ConversationChecks}' " +
@@ -329,6 +317,21 @@ public class ArchipelagoClient
 
                     // Loads LastItemIndex for this seed+slot (file I/O, fine off-thread).
                     Plugin.Instance.SaveManager.OnConnected(data.Seed, data.SlotName);
+
+                    // Persisted so offline sessions have the options — without them every
+                    // option-gated check bails (and the map tracker has no logic). Only after
+                    // OnConnected: before it, a first connect has no save file bound, and the
+                    // write was silently skipped — the seed then had no slot data offline
+                    // (seen in game, 2026-12-20).
+                    try
+                    {
+                        Plugin.Instance.SaveManager.PersistSlotData(
+                            Newtonsoft.Json.JsonConvert.SerializeObject(success.SlotData));
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Warning($"[AP] Could not persist slot data: {ex.Message}");
+                    }
 
                     // Queue history above the watermark.
                     var snapshot = session.Items.AllItemsReceived.ToList();

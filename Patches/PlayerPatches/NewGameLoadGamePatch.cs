@@ -158,8 +158,22 @@ internal static class LoadGamePatch
             return true;
         }
 
-        // Preload the watermark before connecting (see PreloadLastItemIndex) — but not over a
-        // live session's, which would come from a different save.
+        var connectData = new ArchipelagoData
+        {
+            Uri      = binding.Host,
+            Port     = binding.Port,
+            SlotName = binding.Slot,
+            Password = binding.Password,
+        };
+        // Connect first: it starts with Disconnect(), which unbinds the save and clears
+        // SlotData. Binding before it (as this did until 2026-12-20) was undone 5 ms later, so
+        // an unreachable server left offline play with no save and no options (seen in game:
+        // no map tracker offline). The login runs on a background task and needs the network,
+        // so the bind below always lands first; a login that succeeds rebinds the same file and
+        // replaces the slot data with the server's.
+        Plugin.Instance.ApClient.Connect(connectData);
+
+        // Preload the watermark (see PreloadLastItemIndex) — but not over a live session's.
         bool activeSession = Plugin.Instance.SaveManager.HasActiveSession;
         Logger.Info(
             $"[AP] LoadGamePatch: HasActiveSession={activeSession} watermark={Plugin.Instance.SaveManager.LastItemIndex}");
@@ -168,19 +182,10 @@ internal static class LoadGamePatch
         {
             Plugin.Instance.SaveManager.PreloadLastItemIndex(binding.Seed, binding.Slot);
 
-            // Bind now, so an unreachable server still gets correct offline behaviour.
+            // So an unreachable server still gets correct offline behaviour.
             Plugin.Instance.SaveManager.BindOfflineSave(binding.Seed, binding.Slot);
             Plugin.Instance.ApClient.RestorePersistedSlotData();
         }
-
-        var connectData = new ArchipelagoData
-        {
-            Uri      = binding.Host,
-            Port     = binding.Port,
-            SlotName = binding.Slot,
-            Password = binding.Password,
-        };
-        Plugin.Instance.ApClient.Connect(connectData);
         return true;
     }
 
