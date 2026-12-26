@@ -52,6 +52,7 @@ public class Plugin : BasePlugin
         ClassInjector.RegisterTypeInIl2Cpp<ApUpdateBehaviour>();
         ClassInjector.RegisterTypeInIl2Cpp<ConnectionUI>();
         ClassInjector.RegisterTypeInIl2Cpp<StatusHUD>();
+        ClassInjector.RegisterTypeInIl2Cpp<SlimeRancher2AP.UI.ApPauseItemModel>();
 #if DEBUG
         ClassInjector.RegisterTypeInIl2Cpp<SlimeRancher2AP.UI.DebugPanel>();
 #endif
@@ -120,6 +121,7 @@ public class ApUpdateBehaviour : MonoBehaviour
     private static readonly Action _tQol          = SlimeRancher2AP.Patches.PlayerPatches.QualityOfLife.Tick;
     private static readonly Action _tHints        = HintTracker.Tick;
     private static readonly Action _tMapTracker   = SlimeRancher2AP.UI.MapTracker.Tick;
+    private static readonly Action _tTextClient   = SlimeRancher2AP.UI.TextClient.Tick;
     private static readonly Action _tSaveFlush    = () => Plugin.Instance?.SaveManager?.Flush();
 
     private void Update()
@@ -166,6 +168,7 @@ public class ApUpdateBehaviour : MonoBehaviour
         Prof.Time("QualityOfLife",        _tQol);
         Prof.Time("HintTracker",          _tHints);
         Prof.Time("MapTracker",           _tMapTracker);
+        Prof.Time("TextClient",           _tTextClient);
 #if DEBUG
         SlimeRancher2AP.Utils.DebugTrace.Once("Update.5 — after TrapHandler.Tick");
 #endif
@@ -208,6 +211,7 @@ public class ApUpdateBehaviour : MonoBehaviour
                 _droneSpawnNextTry  = 0f;
                 SlimeRancher2AP.Patches.LocationPatches.ComponentAcqDroneSpawnerFix.ClearSpawnedSet();
                 SlimeRancher2AP.UI.PauseMenuGoalDisplay.Reset();
+                SlimeRancher2AP.UI.TextClient.Reset();
                 SlimeRancher2AP.UI.ItemNotifier.Reset();
                 SlimeRancher2AP.UI.ApPopup.Reset();
                 SlimeRancher2AP.Archipelago.PrismacoreFulfiller.Rearm();

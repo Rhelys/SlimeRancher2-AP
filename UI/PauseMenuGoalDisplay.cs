@@ -35,6 +35,31 @@ public static class PauseMenuGoalDisplay
     /// </summary>
     private static PauseMenuRoot? _cachedRoot;
 
+    /// <summary>The in-scene pause root, once found (set only while paused). Used by the text client.</summary>
+    internal static PauseMenuRoot? CachedRoot => _cachedRoot;
+
+    /// <summary>
+    /// While set, scans run every <see cref="OpeningPollSeconds"/> without backing off.
+    /// </summary>
+    private static float _openingUntil;
+    private const  float OpeningPollSeconds = 0.1f;
+
+    /// <summary>
+    /// The pause menu is being built (from <c>ApPauseItemModel.DisplayItem</c>, which the game calls
+    /// then), so look for its root now. Without this, time spent in another paused screen — shop,
+    /// Fabricator, terminal — used up the backoff and the goal line came seconds late.
+    /// </summary>
+    internal static void OnMenuOpening()
+    {
+        _nextPoll     = 0f;
+        _nextScan     = 0f;
+        _scanBackoff  = RescanSeconds;
+        _openingUntil = Time.unscaledTime + 2f;
+
+        // Another root may be the one opening; an inactive cached root would block the scan.
+        if (_cachedRoot != null && !_cachedRoot.gameObject.activeInHierarchy) _cachedRoot = null;
+    }
+
     /// <summary>Drops the cached root (scene change).</summary>
     public static void Reset() => _cachedRoot = null;
 
@@ -42,7 +67,8 @@ public static class PauseMenuGoalDisplay
     {
         float now = Time.unscaledTime;
         if (now < _nextPoll) return;
-        _nextPoll = now + PollSeconds;
+        bool opening = now < _openingUntil;
+        _nextPoll = now + (opening ? OpeningPollSeconds : PollSeconds);
 
         if (!Plugin.Instance.ModEnabled) return;
 
@@ -60,13 +86,17 @@ public static class PauseMenuGoalDisplay
                 // Unpaused: no in-scene root exists to find (the profiler showed this scan
                 // failing every 2 s, ~20 ms each), and nothing would be shown anyway.
                 _scanBackoff = RescanSeconds;
+                _nextScan    = 0f;
             }
             else if (now >= _nextScan)
             {
                 // Paused with no live root: scan once, then back off — other paused screens
                 // have no root, and each miss costs ~20 ms.
-                _nextScan    = now + _scanBackoff;
-                _scanBackoff = System.Math.Min(_scanBackoff * 2f, MaxRescanSeconds);
+                if (!opening)
+                {
+                    _nextScan    = now + _scanBackoff;
+                    _scanBackoff = System.Math.Min(_scanBackoff * 2f, MaxRescanSeconds);
+                }
                 var roots = Resources.FindObjectsOfTypeAll<PauseMenuRoot>();
                 PauseMenuRoot? sceneRoot = null;
                 for (int i = 0; i < roots.Length; i++)
@@ -125,7 +155,7 @@ public static class PauseMenuGoalDisplay
     }
 
     /// <summary>Time stopped, or the pause director says so — either is enough to look for the root.</summary>
-    private static bool IsGamePaused()
+    internal static bool IsGamePaused()
     {
         if (Time.timeScale == 0f) return true;
         try { return SceneContext.Instance?.PauseMenuDirector?.IsPaused() == true; }

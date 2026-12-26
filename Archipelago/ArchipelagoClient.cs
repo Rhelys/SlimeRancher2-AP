@@ -436,6 +436,7 @@ public class ArchipelagoClient
                     FlushPendingChecks();
                     _ = ScoutAllLocationsAsync(session);
                     HintTracker.Start(session);
+                    TextClient.AttachSession(session);
 
                     Logger.Info(
                         $"[AP] Connected as '{data.SlotName}' (slot {data.Slot}, seed {data.Seed})");
@@ -596,6 +597,7 @@ public class ArchipelagoClient
             "by the server during the outage.");
         FlushPendingChecks();
         HintTracker.Start(session);   // hints made during the outage arrive with the initial fetch
+        TextClient.AttachSession(session);
 
         _mainThreadActions.Enqueue(() =>
         {
@@ -1205,6 +1207,18 @@ public class ArchipelagoClient
         ObserveSend(Session!.Socket.SendPacketAsync(
             new StatusUpdatePacket { Status = ArchipelagoClientState.ClientGoal }), "Goal");
         Logger.Info("[AP] Goal achieved!");
+    }
+
+    /// <summary>
+    /// Sends a chat line or server command ("!hint …") as a Say packet. Async, never waited on —
+    /// <c>session.Say</c> is the synchronous form that hangs on a dead socket. False when offline.
+    /// The server echoes chat back through the message log, so callers need not show it.
+    /// </summary>
+    public bool SendChat(string text)
+    {
+        if (!IsConnected || string.IsNullOrWhiteSpace(text)) return false;
+        ObserveSend(Session!.Socket.SendPacketAsync(new SayPacket { Text = text }), "Chat");
+        return true;
     }
 
     /// <summary>Logs a fire-and-forget send's failure instead of leaving it unobserved.</summary>
