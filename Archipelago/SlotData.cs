@@ -112,6 +112,15 @@ public class SlotData
     public int ShadowPlortRequirement { get; init; } = 100;
 
     /// <summary>
+    /// Percent of the vanilla plort/resource amounts in every Fabricator recipe; components are
+    /// never scaled (<c>FabricatorCostScaler</c>).
+    /// </summary>
+    public int FabricatorResourceCost { get; init; } = 100;
+
+    /// <summary>Percent of the vanilla Newbucks price of every Fabricator recipe.</summary>
+    public int FabricatorNewbucksCost { get; init; } = 100;
+
+    /// <summary>
     /// Percent applied to in-game payouts only — AP filler and plot refunds are excluded
     /// (<c>PlayerStateAddCurrencyScalePatch</c>).
     /// </summary>
@@ -213,6 +222,8 @@ public class SlotData
             StartWithResourceHarvester     = GetBool(raw, "start_with_resource_harvester",    defaultVal: false),
             GordoFeedRequirement           = (int)Math.Clamp(GetLong(raw, "gordo_feed_requirement", 100), 10, 200),
             ShadowPlortRequirement         = (int)Math.Clamp(GetLong(raw, "shadow_plort_requirement", 100), 10, 200),
+            FabricatorResourceCost         = (int)Math.Clamp(GetLong(raw, "fabricator_resource_cost", 100), 10, 200),
+            FabricatorNewbucksCost         = (int)Math.Clamp(GetLong(raw, "fabricator_newbucks_cost", 100), 10, 200),
             NewbucksMultiplier             = (int)Math.Clamp(GetLong(raw, "newbucks_multiplier", 100), 10, 500),
             VacpackShootRate               = (int)Math.Clamp(GetLong(raw, "vacpack_shoot_rate", 100), 50, 200),
             RandomizeHarmonizers           = GetBool(raw, "randomize_harmonizers", defaultVal: false),
