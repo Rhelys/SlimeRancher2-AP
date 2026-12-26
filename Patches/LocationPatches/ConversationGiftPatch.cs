@@ -20,20 +20,98 @@ internal static class ConversationActiveTrackerPatch
     /// <summary>Debug name of the open conversation, or null.</summary>
     internal static string? ActiveConversationDebugName { get; private set; }
 
-    private static void Postfix(IConversation conversation)
-    {
-        if (conversation == null)
-        {
-            ActiveConversationDebugName = null;
-            return;
-        }
+    // The view showing it. Kept so nothing here scans all objects (10-20 ms each) while a
+    // conversation is open: per-frame scans caused a visible frame rate drop at Gigi's projectors.
+    private static ConversationViewHolder? _holder;
 
+    // This conversation is a repeat whose gift pages were all dropped, so no award animation ran.
+    private static bool _giftPagesHidden;
+
+    // Before the original, which shows the first page: its callout must see the new name.
+    private static void Prefix(IConversation conversation)
+        => ActiveConversationDebugName = conversation?.TryCast<FixedConversation>()?.GetDebugName();
+
+    private static void Postfix(ConversationViewHolder __instance, IConversation conversation)
+    {
+        _holder          = __instance;
+        _giftPagesHidden = false;
+        if (conversation == null) return;
+
+#if DEBUG
+        ConversationPerf.Begin();
+#endif
         var fixedConv = conversation.TryCast<FixedConversation>();
-        ActiveConversationDebugName = fixedConv?.GetDebugName();
 
         Logger.Info(
             $"[AP-Conv] Conversation started: '{ActiveConversationDebugName}'" +
             $"  (cast {(fixedConv == null ? "FAILED — not FixedConversation" : "ok")}");
+
+        if (fixedConv != null)
+            TrimGiftPages(__instance, fixedConv);
+    }
+
+    /// <summary>
+    /// A call has one page per vanilla gift, and all of them would show the same AP item: Viktor's
+    /// Gadget Introduction asked for six accepts. Drops every suppressed gift page after the first
+    /// from the open view, and on a repeat that one too: Gigi offers her blocked Disruption Detector
+    /// every time, since the game only moves on once it is given. The check comes from RecordPlayed,
+    /// so it is unaffected.
+    /// </summary>
+    private static void TrimGiftPages(ConversationViewHolder holder, FixedConversation conversation)
+    {
+        try
+        {
+            var pages = holder._pages;
+            if (pages == null) return;
+
+            bool isCheck = ShouldSuppressGift();
+            int suppressed = 0;
+            for (int i = 0; i < pages.Count; i++)
+                if (IsSuppressedPage(pages[i], isCheck)) suppressed++;
+            bool repeat = conversation.HasBeenPlayed();
+            if (suppressed < (repeat ? 1 : 2)) return;
+            _giftPagesHidden = repeat;
+
+            // Never edit the asset's own list — the change would outlive this conversation.
+            if (conversation.pages != null && pages.Pointer == conversation.pages.Pointer)
+            {
+                var copy = new Il2CppSystem.Collections.Generic.List<IConversationPage>();
+                for (int i = 0; i < pages.Count; i++) copy.Add(pages[i]);
+                holder._pages = pages = copy;
+            }
+
+            int first = -1;
+            for (int i = 0; i < pages.Count && first < 0; i++)
+                if (IsSuppressedPage(pages[i], isCheck)) first = i;
+
+            int removed = 0;
+            for (int i = pages.Count - 1; i > (repeat ? -1 : first) && i > holder._pageIndex; i--)
+            {
+                if (!IsSuppressedPage(pages[i], isCheck)) continue;
+                pages.RemoveAt(i);
+                removed++;
+            }
+            if (removed > 0)
+                Logger.Info($"[AP-Conv] Dropped {removed} {(repeat ? "repeated" : "extra")} gift page(s), {pages.Count} page(s) left");
+        }
+        catch (System.Exception ex)
+        {
+            Logger.Warning($"[AP-Conv] Dropping extra gift pages failed: {ex}");
+        }
+    }
+
+    /// <summary>A gift page whose grant is blocked: any in a check, otherwise only always-AP gifts.</summary>
+    private static bool IsSuppressedPage(IConversationPage? page, bool isCheck)
+        => GiftAsset(page) is { } asset && (isCheck || IsAlwaysApGift(asset));
+
+    /// <summary>The asset a gift page gives ("" if unset), or null when it is not a gift page.</summary>
+    internal static string? GiftAsset(IConversationPage? page)
+    {
+        if (page == null) return null;
+        if (page.TryCast<ConversationPageGiftBlueprint>() is { } blueprint) return blueprint.gadget?.name ?? "";
+        if (page.TryCast<ConversationPageGiftGadget>() is { } gadget) return gadget.gadget?.name ?? "";
+        if (page.TryCast<ConversationPageGiftUpgradeComponent>() is { } comp) return comp.upgradeComponent?.name ?? "";
+        return null;
     }
 
     // ── Latch release ─────────────────────────────────────────────────────────
@@ -52,18 +130,16 @@ internal static class ConversationActiveTrackerPatch
 
         try
         {
-            var holders = UnityEngine.Resources.FindObjectsOfTypeAll<ConversationViewHolder>();
-            for (int i = 0; i < holders.Length; i++)
-            {
-                var h = holders[i];
-                if (h != null && h.isActiveAndEnabled) return; // conversation UI still open
-            }
+            if (_holder != null && _holder.isActiveAndEnabled) return; // conversation UI still open
         }
         catch { return; } // scene transition — retry next interval
 
         Logger.Info(
             $"[AP-Conv] Conversation UI closed — clearing active conversation '{ActiveConversationDebugName}'");
         ActiveConversationDebugName = null;
+#if DEBUG
+        ConversationPerf.End();
+#endif
         // For conversations exited early (no RecordPlayed).
         KillConversationTweens("UI closed");
     }
@@ -77,14 +153,11 @@ internal static class ConversationActiveTrackerPatch
     {
         try
         {
-            var holders = UnityEngine.Resources.FindObjectsOfTypeAll<ConversationViewHolder>();
             var uiTransforms = new HashSet<System.IntPtr>();
             int killed = 0;
-            for (int i = 0; i < holders.Length; i++)
+            if (_holder != null)
             {
-                var h = holders[i];
-                if (h == null) continue;
-                var transforms = h.GetComponentsInChildren<UnityEngine.Transform>(true);
+                var transforms = _holder.GetComponentsInChildren<UnityEngine.Transform>(true);
                 for (int t = 0; t < transforms.Length; t++)
                 {
                     var tr = transforms[t];
@@ -100,7 +173,7 @@ internal static class ConversationActiveTrackerPatch
             //  • A Sequence whose children animate the conversation UI or a destroyed object
             //    (the looping page Sequence); Kill(target) only matches top-level tweens.
             int reaped = 0;
-            bool giftSuppressed = GiftSuppressedThisConversation;
+            bool giftSuppressed = GiftSuppressedThisConversation && !_giftPagesHidden;
             GiftSuppressedThisConversation = false;
             var playing = DG.Tweening.DOTween.PlayingTweens();
             if (playing != null)
@@ -243,19 +316,24 @@ internal static class ConversationActiveTrackerPatch
     }
 
     /// <summary>
-    /// Gift assets the apworld puts in EVERY seed's pool, so their vanilla gift is suppressed
-    /// even with conversations off — a free Radiant Projector would bypass the Labyrinth logic.
+    /// Gift assets whose AP item is their only source, with the name shown on the gift page. Their
+    /// vanilla gift is suppressed even with conversations off — a free Radiant Projector would
+    /// bypass the Labyrinth logic. A seed short of locations can drop the optional ones (Refinery
+    /// Link, Disruption Detector) and then has none.
     /// </summary>
     /// <remarks>
     /// The other conversation gadgets are deliberately absent: the apworld only pools them when
     /// their conversation tier is on, so otherwise the vanilla gift is their only source.
     /// </remarks>
-    private static readonly HashSet<string> AlwaysApGiftAssets = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> AlwaysApGiftAssets = new(StringComparer.Ordinal)
     {
-        "EnergyBeamNode",       // Radiant Projector Blueprint  (ViktorStoryCipher4)
-        "ArchiveKeyComponent",  // Archive Key Component
-        "RefineryLink",         // Refinery Link                (MochiIntroCall)
+        ["EnergyBeamNode"]      = "Radiant Projector",  // ViktorStoryCipher4
+        ["ArchiveKeyComponent"] = "Drone Archive Key",  // MochiStoryDrones3
+        ["RefineryLink"]        = "Refinery Link",      // MochiIntroCall
+        [DisruptionDetector]    = "Disruption Detector", // GigiDetector_Detector, a reply — not a check
     };
+
+    private const string DisruptionDetector = "PrismaDisruptionDetector";
 
     /// <summary>True for a gift in <see cref="AlwaysApGiftAssets"/> on a bound save.</summary>
     internal static bool IsAlwaysApGift(string? assetName)
@@ -263,7 +341,13 @@ internal static class ConversationActiveTrackerPatch
            && Plugin.Instance.ModEnabled
            && Plugin.Instance.SaveManager.IsSaveBound
            && !string.IsNullOrEmpty(assetName)
-           && AlwaysApGiftAssets.Contains(assetName!);
+           && AlwaysApGiftAssets.ContainsKey(assetName!)
+           // Pooled only with the Grey Labyrinth in scope; otherwise Gigi's is the only one.
+           && (assetName != DisruptionDetector
+               || (Plugin.Instance.ApClient?.SlotData?.GreyLabyrinthInScope ?? false));
+
+    /// <summary>Callout text for a suppressed gift that is not a check here.</summary>
+    internal static string AlwaysApMessage(string assetName) => $"{AlwaysApGiftAssets[assetName]}: Archipelago item";
 }
 
 // ---------------------------------------------------------------------------
@@ -330,20 +414,22 @@ internal static class ConversationPageGiftBlueprintPatch
 // ---------------------------------------------------------------------------
 
 /// <summary>
-/// Blocks a gadget-unit gift when its conversation is a check. Rarely fires: most such
-/// gifts aren't locations.
+/// Blocks a gadget-unit gift when its conversation is a check, or the asset is always an AP
+/// item. Rarely fires: most such gifts aren't locations.
 /// </summary>
 [HarmonyPatch(typeof(ConversationPageGiftGadget), nameof(ConversationPageGiftGadget.ApplyChanges))]
 internal static class ConversationPageGiftGadgetPatch
 {
     private static bool Prefix(ConversationPageGiftGadget __instance)
     {
-        if (ConversationActiveTrackerPatch.ShouldSuppressGift())
+        bool alwaysAp = ConversationActiveTrackerPatch.IsAlwaysApGift(__instance.gadget?.name);
+        if (ConversationActiveTrackerPatch.ShouldSuppressGift() || alwaysAp)
         {
             Logger.Info(
                 $"[AP-Conv] GiftGadget suppressed (AP will deliver item): " +
                 $"gadget='{__instance.gadget?.name}'  " +
-                $"conv='{ConversationActiveTrackerPatch.ActiveConversationDebugName}'");
+                $"conv='{ConversationActiveTrackerPatch.ActiveConversationDebugName}'" +
+                (alwaysAp ? "  [always an AP item]" : ""));
             ConversationActiveTrackerPatch.GiftSuppressedThisConversation = true;
             return false;
         }
@@ -355,7 +441,8 @@ internal static class ConversationPageGiftGadgetPatch
     {
         if (!Plugin.Instance.ModEnabled) return;
         if (__instance.gadget == null) return;
-        if (ConversationActiveTrackerPatch.ShouldSuppressGift()) return;
+        if (ConversationActiveTrackerPatch.ShouldSuppressGift()
+            || ConversationActiveTrackerPatch.IsAlwaysApGift(__instance.gadget.name)) return;
 
         Logger.Info(
             $"[AP-Conv] GiftGadget (granted in-game): gadget='{__instance.gadget.name}'");
@@ -416,10 +503,14 @@ internal static class ConversationCalloutOverridePatch
 {
     private static int    _framesLeft;
     private static string _message = "";
+    private static ConversationPageNoticeViewHolder? _notice;
 
-    private static void Postfix()
+    private static void Postfix(ConversationViewHolder __instance, int index)
     {
-        if (!ConversationActiveTrackerPatch.ShouldSuppressGift())
+        _notice = __instance._noticePageViewHolder;
+        bool isCheck = ConversationActiveTrackerPatch.ShouldSuppressGift();
+        string? alwaysAp = isCheck ? null : AlwaysApGiftOn(__instance, index);
+        if (!isCheck && alwaysAp == null)
         {
             // Unfreeze any label we froze — view holders are pooled.
             RestoreLocalization();
@@ -427,9 +518,24 @@ internal static class ConversationCalloutOverridePatch
             return;
         }
 
-        _message    = BuildScoutMessage();
+        _message    = alwaysAp == null
+            ? BuildScoutMessage()
+            : ConversationActiveTrackerPatch.AlwaysApMessage(alwaysAp);
         _framesLeft = 30; // localization updates 1-2 frames later; margin
         Apply();
+    }
+
+    /// <summary>The page's gift asset when it is always an AP item, else null.</summary>
+    private static string? AlwaysApGiftOn(ConversationViewHolder holder, int index)
+    {
+        try
+        {
+            var pages = holder._pages;
+            if (pages == null || index < 0 || index >= pages.Count) return null;
+            var asset = ConversationActiveTrackerPatch.GiftAsset(pages[index]);
+            return ConversationActiveTrackerPatch.IsAlwaysApGift(asset) ? asset : null;
+        }
+        catch { return null; }
     }
 
     /// <summary>Per-frame; no-op when idle.</summary>
@@ -444,45 +550,41 @@ internal static class ConversationCalloutOverridePatch
     {
         try
         {
-            var holders = UnityEngine.Resources.FindObjectsOfTypeAll<ConversationPageNoticeViewHolder>();
-            for (int i = 0; i < holders.Length; i++)
+            var h = _notice;
+            if (h == null || !h.isActiveAndEnabled) return;
+
+            var calloutGo = h._calloutHolder;
+            if (calloutGo == null || !calloutGo.activeInHierarchy) return; // page has no visible callout
+
+            // Freeze localization so it stops overwriting our text.
+            var locEvent = (UnityEngine.MonoBehaviour?)h._calloutText;
+            if (locEvent != null)
             {
-                var h = holders[i];
-                if (h == null || !h.isActiveAndEnabled) continue;
-
-                var calloutGo = h._calloutHolder;
-                if (calloutGo == null || !calloutGo.activeInHierarchy) continue; // page has no visible callout
-
-                // Freeze localization so it stops overwriting our text.
-                var locEvent = (UnityEngine.MonoBehaviour?)h._calloutText;
-                if (locEvent != null)
+                locEvent.enabled = false;
+                var tmp = locEvent.GetComponent<TMPro.TMP_Text>()
+                       ?? locEvent.gameObject.GetComponentInChildren<TMPro.TMP_Text>();
+                if (tmp != null)
                 {
-                    locEvent.enabled = false;
-                    var tmp = locEvent.GetComponent<TMPro.TMP_Text>()
-                           ?? locEvent.gameObject.GetComponentInChildren<TMPro.TMP_Text>();
-                    if (tmp != null)
+                    // AP names run long — auto-size down, never above the designed size.
+                    if (!tmp.enableAutoSizing)
                     {
-                        // AP names run long — auto-size down, never above the designed size.
-                        if (!tmp.enableAutoSizing)
-                        {
-                            tmp.fontSizeMax      = tmp.fontSize;
-                            tmp.fontSizeMin      = tmp.fontSize * 0.35f;
-                            tmp.enableAutoSizing = true;
-                        }
-                        tmp.text = _message;
+                        tmp.fontSizeMax      = tmp.fontSize;
+                        tmp.fontSizeMin      = tmp.fontSize * 0.35f;
+                        tmp.enableAutoSizing = true;
                     }
+                    tmp.text = _message;
                 }
-
-                var logo = SlimeRancher2AP.Patches.UiPatches.OptionsMenuInjectionPatch.GetLogoSprite();
-                if (logo != null && h._calloutImage != null)
-                {
-                    h._calloutImage.sprite         = logo;
-                    h._calloutImage.preserveAspect = true;
-                }
-
-                // The count belongs to the vanilla gift.
-                if (h._quantityHolder != null) h._quantityHolder.SetActive(false);
             }
+
+            var logo = SlimeRancher2AP.Patches.UiPatches.OptionsMenuInjectionPatch.GetLogoSprite();
+            if (logo != null && h._calloutImage != null)
+            {
+                h._calloutImage.sprite         = logo;
+                h._calloutImage.preserveAspect = true;
+            }
+
+            // The count belongs to the vanilla gift.
+            if (h._quantityHolder != null) h._quantityHolder.SetActive(false);
         }
         catch { /* scene transition — retry next frame while armed */ }
     }
@@ -491,12 +593,8 @@ internal static class ConversationCalloutOverridePatch
     {
         try
         {
-            var holders = UnityEngine.Resources.FindObjectsOfTypeAll<ConversationPageNoticeViewHolder>();
-            for (int i = 0; i < holders.Length; i++)
-            {
-                var locEvent = (UnityEngine.MonoBehaviour?)holders[i]?._calloutText;
-                if (locEvent != null && !locEvent.enabled) locEvent.enabled = true;
-            }
+            var locEvent = (UnityEngine.MonoBehaviour?)_notice?._calloutText;
+            if (locEvent != null && !locEvent.enabled) locEvent.enabled = true;
         }
         catch { /* best-effort */ }
     }
@@ -529,3 +627,33 @@ internal static class ConversationCalloutOverridePatch
         return "Archipelago check";
     }
 }
+
+#if DEBUG
+/// <summary>Logs the frame rate and the mod's own cost over each conversation, open to close.</summary>
+internal static class ConversationPerf
+{
+    private static bool  _running;
+    private static float _start;
+    private static int   _startFrame;
+
+    internal static void Begin()
+    {
+        if (_running) return;   // a reply inside the same conversation
+        _running    = true;
+        _start      = Time.unscaledTime;
+        _startFrame = Time.frameCount;
+        SlimeRancher2AP.Utils.ModProfiler.Reset();
+    }
+
+    internal static void End()
+    {
+        if (!_running) return;
+        _running = false;
+        float seconds = Time.unscaledTime - _start;
+        int   frames  = Time.frameCount - _startFrame;
+        if (frames <= 0 || seconds <= 0f) return;
+        Logger.Info($"[AP-Perf] Conversation: {frames / seconds:F0} fps ({1000f * seconds / frames:F1} ms per frame) over {seconds:F1} s");
+        SlimeRancher2AP.Utils.ModProfiler.Report();
+    }
+}
+#endif
