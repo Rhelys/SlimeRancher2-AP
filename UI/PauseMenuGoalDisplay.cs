@@ -203,7 +203,7 @@ public static class PauseMenuGoalDisplay
         switch (slotData.Goal)
         {
             case "labyrinth_open":
-                body = "OPEN THE GREY LABYRINTH";
+                body = "OPEN BOTH GREY LABYRINTH DOORS";
                 break;
             case "newbucks":
             {
